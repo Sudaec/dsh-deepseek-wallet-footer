@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepseek-wallet-footer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Shows the built-in DeepSeek account balance above the sign-in row in DeepSeek Harness and refreshes it automatically.",
   "type": "module",
   "engines": { "dsh": "^0.3.0-rc.4" },

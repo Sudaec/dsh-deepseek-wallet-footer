@@ -21,13 +21,13 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function walletText(balance) {
-      if (balance?.status === 'failed') return 'Не удалось обновить';
-      if (!balance || balance.status !== 'ready' || !Array.isArray(balance.value)) return 'Баланс…';
+    function walletText(balance, t) {
+      if (balance?.status === 'failed') return t('failed');
+      if (!balance || balance.status !== 'ready' || !Array.isArray(balance.value)) return t('loading');
       const shown = [];
       for (const wallet of balance.value) {
         const amount = money(wallet?.balance);
-        if (!amount || typeof wallet?.currency !== 'string' || !/^[A-Z]{3}$/.test(wallet.currency)) return 'Не удалось обновить';
+        if (!amount || typeof wallet?.currency !== 'string' || !/^[A-Z]{3}$/.test(wallet.currency)) return t('failed');
         if (!amount.zero) {
           const symbol = wallet.currency === 'CNY' ? '¥' : wallet.currency === 'USD' ? '$' : wallet.currency + ' ';
           shown.push(symbol + amount.text);
@@ -37,12 +37,60 @@ window.__ModuleLoader__.load({
     }
 
     const REFRESH_EVERY_MS = 15000;
+    const LOCALE_NAMESPACE = 'deepseek-wallet-footer';
+    const MESSAGES = {
+      ru: {
+        label: 'Баланс DeepSeek',
+        loading: 'Баланс…',
+        failed: 'Не удалось обновить',
+        hint: 'Денежный остаток из карточки аккаунта DeepSeek Harness',
+      },
+      en: {
+        label: 'DeepSeek balance',
+        loading: 'Loading…',
+        failed: 'Refresh failed',
+        hint: 'Monetary balance from the DeepSeek Harness account card',
+      },
+      zh: {
+        label: 'DeepSeek 余额',
+        loading: '加载中…',
+        failed: '刷新失败',
+        hint: 'DeepSeek Harness 账户卡片中的资金余额',
+      },
+      es: {
+        label: 'Saldo de DeepSeek',
+        loading: 'Cargando…',
+        failed: 'Error al actualizar',
+        hint: 'Saldo monetario de la tarjeta de cuenta de DeepSeek Harness',
+      },
+      fr: {
+        label: 'Solde DeepSeek',
+        loading: 'Chargement…',
+        failed: 'Échec de l’actualisation',
+        hint: 'Solde monétaire issu de la carte de compte DeepSeek Harness',
+      },
+    };
 
     return {
-      // remote.account is the same read endpoint used by the native account card.
-      inject: ['slots', 'remote', 'remote.account'],
+      // remote.account is the same read endpoint used by the native account card;
+      // locale is the host's own language registry, so labels follow its setting.
+      inject: ['slots', 'remote', 'remote.account', 'locale'],
       apply(ctx) {
         const account = () => ctx.get('accountUi');
+        let t = key => MESSAGES.en[key] ?? key;
+        try {
+          const locale = ctx.get('locale');
+          if (locale && typeof locale.register === 'function' && typeof locale.bind === 'function') {
+            const register = () => locale.register(LOCALE_NAMESPACE, MESSAGES);
+            if (typeof ctx.effect === 'function') ctx.effect(register);
+            else register();
+            t = locale.bind(LOCALE_NAMESPACE);
+          }
+        } catch (_error) {
+          // English labels are always available even if the locale registry is
+          // temporarily unavailable; the balance row itself must still mount.
+          t = key => MESSAGES.en[key] ?? key;
+        }
 
         function BalanceFooter({ wide }) {
           // The first render does not touch any service. The native snapshot is
@@ -121,17 +169,17 @@ window.__ModuleLoader__.load({
 
           const signedIn = snapshot?.view?.status === 'credential-stored';
           const balance = freshBalance ?? snapshot?.details?.balance;
-          const value = signedIn ? (unreadable ? 'Не удалось обновить' : walletText(balance)) : '';
+          const value = signedIn ? (unreadable ? t('failed') : walletText(balance, t)) : '';
           return h('div', {
             'data-deepseek-wallet-footer': true,
-            title: 'Денежный остаток из карточки аккаунта DeepSeek Harness',
+            title: t('hint'),
             style: {
               display: wide ? 'flex' : 'none', alignItems: 'center', justifyContent: 'space-between',
               gap: '8px', width: '100%', boxSizing: 'border-box', padding: '6px 12px 4px',
               color: 'inherit', font: 'inherit', lineHeight: '18px', whiteSpace: 'nowrap',
             },
           },
-            h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, 'Баланс DeepSeek'),
+            h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, t('label')),
             signedIn ? h('span', { 'aria-live': 'polite', style: { flexShrink: 0, fontWeight: '600', fontVariantNumeric: 'tabular-nums' } }, value) : null);
         }
 

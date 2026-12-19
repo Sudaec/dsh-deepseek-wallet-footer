@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.equal(manifest.name, 'dsh-deepseek-wallet-footer');
-assert.equal(manifest.version, '1.0.1');
+assert.equal(manifest.version, '1.1.0');
 assert.equal(manifest.private, undefined);
 assert.equal(manifest.type, 'module');
 assert.equal(manifest.engines.dsh, '^0.3.0-rc.4');
@@ -27,6 +27,14 @@ assert.equal(theme.meta.detail, undefined, 'README is the detail document');
 const en = JSON.parse(fs.readFileSync(path.join(root, 'locale', 'en.json'), 'utf8'));
 assert.ok(en.meta.title.length > 3);
 assert.ok(en.meta.description.includes('API keys'));
+for (const locale of ['ru', 'en', 'zh', 'es', 'fr']) {
+  const file = path.join(root, 'locale', locale + '.json');
+  assert.ok(fs.existsSync(file), 'missing manager metadata: ' + locale);
+  const { meta } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.ok(meta.title.length > 3 && !meta.title.includes('\uFFFD'), 'title: ' + locale);
+  assert.ok(meta.description.length > 20 && !meta.description.includes('\uFFFD'), 'description: ' + locale);
+  assert.equal(meta.detail, undefined, 'README is the detail document: ' + locale);
+}
 const icon = fs.readFileSync(path.join(root, 'icon.svg'), 'utf8');
 assert.match(icon, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="36" height="36" viewBox="0 0 36 36"/);
 assert.doesNotMatch(icon, /<script|<image|<foreignObject|\sonload=/i);

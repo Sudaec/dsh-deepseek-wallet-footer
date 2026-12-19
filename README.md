@@ -13,6 +13,7 @@
 - Обновляет сумму автоматически: сразу после появления строки, при возвращении фокуса в окно и далее раз в 15 секунд. Дополнительно раз в 1,5 секунды проверяет уже загруженный локальный снимок аккаунта.
 - Если фоновое обновление не удалось, остаётся последняя показанная сумма. Если ошибку сообщил штатный снимок, выводится «Не удалось обновить».
 - Без входа в аккаунт и в свёрнутой боковой панели строка с суммой скрыта.
+- Надписи автоматически следуют за языком интерфейса DSH. Доступны русский, английский, китайский, испанский и французский; для остальных языков показывается английский вариант.
 
 ## Установка
 
@@ -35,7 +36,7 @@
 
 ## Совместимость и ограничения
 
-Плагин использует клиентские точки расширения и чтение аккаунта DeepSeek Harness версии `0.3.0-rc.4`. В `engines.dsh` указана именно эта ветка. Внутренние службы аккаунта могут измениться в следующих выпусках DSH — тогда потребуется обновление плагина. Надписи интерфейса пока русские. Проект не связан с DeepSeek и не является официальным плагином.
+Плагин использует клиентские точки расширения и чтение аккаунта DeepSeek Harness версии `0.3.0-rc.4`. В `engines.dsh` указана именно эта ветка. Внутренние службы аккаунта могут измениться в следующих выпусках DSH — тогда потребуется обновление плагина. Проект не связан с DeepSeek и не является официальным плагином.
 
 ## Разработка и проверка
 
@@ -44,16 +45,16 @@
 - `client.js` — клиентский модуль для загрузчика DSH;
 - `index.js` — пустая серверная часть, ключей и сетевых действий нет;
 - `cordis.patch.yml` — подключение единственного плагина;
-- `locale/*.json` и `icon.svg` — название, описание и значок для менеджера плагинов.
+- `locale/*.json` и `icon.svg` — название и описание для менеджера плагинов на русском, английском, китайском, испанском и французском, а также значок.
 
 ```sh
 npm test
 ```
 
-Тест проверяет формат сумм, приоритет свежего ответа над устаревшим снимком, автообновление, сохранение последней суммы при ошибке фонового запроса, скрытие строки без входа и очистку таймера. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
+Тест проверяет формат сумм, пять языковых словарей, приоритет свежего ответа над устаревшим снимком, автообновление, сохранение последней суммы при ошибке фонового запроса, скрытие строки без входа и очистку таймера. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
 
 Лицензия MIT, см. [LICENSE](LICENSE).
 
 ## English summary
 
-A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row and keeps it fresh automatically. It only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. Install the package [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) through the DSH plugin manager (from npm, a GitHub release `.tgz`, or a local checkout). Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`; UI strings are currently Russian. Not affiliated with DeepSeek.
+A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row and keeps it fresh automatically. It only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, and French; other languages fall back to English. Install the package [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) through the DSH plugin manager (from npm, a GitHub release `.tgz`, or a local checkout). Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.

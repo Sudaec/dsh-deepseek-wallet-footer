@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "在登录入口上方显示 DeepSeek 余额",
+    "description": "在 DeepSeek Harness 的登录入口上方显示内置账户的资金余额，并自动刷新。不使用 API 密钥，不消费资金，也不替换内置账户卡片。"
+  }
+}

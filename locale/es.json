@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Saldo de DeepSeek sobre el inicio de sesión",
+    "description": "Muestra el saldo monetario de la cuenta integrada de DeepSeek Harness encima de la fila de inicio de sesión y lo actualiza automáticamente. No usa claves de API, no gasta fondos ni reemplaza la tarjeta de cuenta integrada."
+  }
+}
