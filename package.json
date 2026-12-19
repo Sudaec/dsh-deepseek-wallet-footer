@@ -1,0 +1,39 @@
+{
+  "name": "dsh-deepseek-wallet-footer",
+  "version": "1.0.1",
+  "description": "Shows the built-in DeepSeek account balance above the sign-in row in DeepSeek Harness and refreshes it automatically.",
+  "type": "module",
+  "engines": { "dsh": "^0.3.0-rc.4" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": { "test": "node tests/test.mjs && node tests/package.mjs" },
+  "keywords": ["deepseek", "deepseek-harness", "dsh", "dsh-plugin", "balance", "sidebar"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-account",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "license": "MIT",
+  "publishConfig": { "access": "public" }
+}

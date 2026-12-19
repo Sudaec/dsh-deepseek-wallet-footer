@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSeek balance above sign-in",
+    "description": "Shows the monetary balance of the built-in DeepSeek Harness account above the sign-in row and refreshes it automatically. It does not use API keys, spend funds, or replace the built-in account card."
+  }
+}
