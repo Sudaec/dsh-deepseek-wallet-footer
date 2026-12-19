@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSeek-Guthaben über der Anmeldung",
+    "description": "Zeigt das Geldguthaben des in DeepSeek Harness integrierten Kontos über der Anmeldezeile an und aktualisiert es automatisch. Es verwendet keine API-Schlüssel, gibt kein Geld aus und ersetzt nicht die integrierte Konto-Karte."
+  }
+}

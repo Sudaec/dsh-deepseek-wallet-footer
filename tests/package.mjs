@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.equal(manifest.name, 'dsh-deepseek-wallet-footer');
-assert.equal(manifest.version, '1.1.0');
+assert.equal(manifest.version, '1.2.0');
 assert.equal(manifest.private, undefined);
 assert.equal(manifest.type, 'module');
 assert.equal(manifest.engines.dsh, '^0.3.0-rc.4');
@@ -27,7 +27,7 @@ assert.equal(theme.meta.detail, undefined, 'README is the detail document');
 const en = JSON.parse(fs.readFileSync(path.join(root, 'locale', 'en.json'), 'utf8'));
 assert.ok(en.meta.title.length > 3);
 assert.ok(en.meta.description.includes('API keys'));
-for (const locale of ['ru', 'en', 'zh', 'es', 'fr']) {
+for (const locale of ['ru', 'en', 'zh', 'es', 'fr', 'de', 'ja', 'pt']) {
   const file = path.join(root, 'locale', locale + '.json');
   assert.ok(fs.existsSync(file), 'missing manager metadata: ' + locale);
   const { meta } = JSON.parse(fs.readFileSync(file, 'utf8'));

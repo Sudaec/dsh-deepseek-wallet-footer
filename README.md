@@ -1,6 +1,6 @@
 # Баланс DeepSeek над входом
 
-Плагин для DeepSeek Harness: показывает остаток денежного кошелька встроенного аккаунта DeepSeek прямо над строкой **«Выполнен вход в DeepSeek»**. Открывать настройки ради баланса больше не нужно.
+Плагин для DeepSeek Harness: показывает остаток денежного кошелька встроенного аккаунта DeepSeek прямо над строкой **«Выполнен вход в DeepSeek»**. Заглядывать в настройки ради баланса больше не нужно.
 
 Пакет опубликован в npm: [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Исходники и релизы — в [GitHub](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Проверен на DeepSeek Harness Desktop `0.3.0-rc.4` в Windows 11.
 
@@ -8,18 +8,21 @@
 
 - Появляется в нижней части боковой панели, прямо над строкой входа в аккаунт.
 - Показывает **денежный остаток** из того же источника, что встроенная карточка аккаунта. Пример формата: `$10.00 + ¥250.00`.
-- Денежные кошельки `USD` и `CNY` выводятся со знаками `$` и `¥`, остальные валюты — с кодом перед суммой. Бонусные кошельки и бесплатная квота в эту строку не входят.
-- Нулевые денежные кошельки не засоряют строку. Если все денежные остатки нулевые, показывается `0.00`.
-- Обновляет сумму автоматически: сразу после появления строки, при возвращении фокуса в окно и далее раз в 15 секунд. Дополнительно раз в 1,5 секунды проверяет уже загруженный локальный снимок аккаунта.
-- Если фоновое обновление не удалось, остаётся последняя показанная сумма. Если ошибку сообщил штатный снимок, выводится «Не удалось обновить».
-- Без входа в аккаунт и в свёрнутой боковой панели строка с суммой скрыта.
-- Надписи автоматически следуют за языком интерфейса DSH. Доступны русский, английский, китайский, испанский и французский; для остальных языков показывается английский вариант.
+- Денежные кошельки `USD` и `CNY` выводятся со знаками `$` и `¥`, остальные валюты — с кодом перед суммой. Нулевые кошельки не засоряют строку; если все денежные остатки нулевые, показывается `0.00`.
+- **Бонусный баланс** выводится отдельной строкой под основным остатком, только когда там есть положительная сумма. Его показ можно выключить в настройках. Бесплатная квота и пустые бонусные кошельки не показываются.
+- **Ручное обновление:** нажмите на сумму или кнопку «Обновить сейчас» в настройках. Во время запроса кнопки временно блокируются, а старая сумма остаётся на экране.
+- **Настройки:** шестерёнка справа от суммы открывает компактную панель. Там можно выбрать интервал автоматического обновления — 15 или 30 секунд, 1 минуту либо 5 минут — и показывать ли бонусный баланс. Выбор сохраняется в этом браузере и применяется без перезагрузки.
+- **Время обновления:** под балансом показывается время последнего успешного обновления, например «Обновлено в 23:58:36».
+- **Автообновление:** сразу после запуска, при возврате фокуса в окно и с выбранным интервалом (по умолчанию раз в 15 секунд). Пока окно свёрнуто или скрыто, фоновые запросы и проверка снимка приостанавливаются; при возвращении баланс обновляется сразу.
+- Если фоновое обновление не удалось, остаются последняя показанная сумма, бонусы и время последнего успеха. Если ошибку сообщил штатный снимок, выводится «Не удалось обновить» на языке интерфейса.
+- Без входа в аккаунт и в свёрнутой боковой панели строка с суммой и кнопками скрыта.
+- Надписи автоматически следуют за языком интерфейса DSH. Доступны русский, английский, китайский, испанский, французский, немецкий, японский и португальский; для остальных языков показывается английский вариант.
 
 ## Установка
 
 Установите пакет через менеджер плагинов DeepSeek Harness и включите его, если после установки переключатель выключен.
 
-- **Из npm (рекомендуется):** укажите имя `dsh-deepseek-wallet-footer` или [откройте страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer).
+- **Из npm (рекомендуется):** укажите имя `dsh-deepseek-wallet-footer` или [откройте страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Менеджер плагинов предложит обновление, когда выйдет новая версия.
 - **С GitHub:** скачайте установочный `.tgz` со [страницы релиза](https://github.com/Sudaec/dsh-deepseek-wallet-footer/releases/latest) и укажите в менеджере плагинов полный путь к файлу. Архив `.zip` содержит исходники и тесты — его удобно просто скачать и распаковать.
 - **Для разработки:** клонируйте репозиторий командой `git clone https://github.com/Sudaec/dsh-deepseek-wallet-footer.git` и укажите менеджеру путь к полученной папке.
 
@@ -29,9 +32,10 @@
 
 Плагин состоит из клиентского модуля и минимальной серверной записи, без собственных зависимостей и без шага сборки.
 
-- Строка только читает данные. Она не использует ваш API-ключ, не хранит токены, не читает файлы браузера, не отправляет телеметрию, не пополняет счёт и не меняет настройки.
+- Строка только читает данные аккаунта. Она не использует ваш API-ключ, не хранит токены и данные аккаунта, не отправляет телеметрию, не пополняет счёт и не меняет настройки DeepSeek Harness.
 - Для показа берётся `accountUi.getSnapshot()` — тот же снимок, который уже загружен встроенной учётной записью.
 - Для своевременного обновления вызывается встроенный метод чтения баланса `remote.account.getBalance` с метаданными версии клиента, языка и часового пояса. Это тот же запрос, который делает штатная карточка при открытии настроек. Никаких дополнительных запросов к моделям или платных операций нет.
+- В браузере сохраняются **только настройки показа этого плагина**: интервал и показывать ли бонусы. Они лежат в `localStorage` под отдельным ключом `dsh-deepseek-wallet-footer:settings`. Данные аккаунта, суммы, время обновления и содержимое других настроек туда не записываются.
 - Встроенные меню, карточка аккаунта и кнопка входа не подменяются. Отключение или удаление плагина убирает только эту строку.
 
 ## Совместимость и ограничения
@@ -45,16 +49,18 @@
 - `client.js` — клиентский модуль для загрузчика DSH;
 - `index.js` — пустая серверная часть, ключей и сетевых действий нет;
 - `cordis.patch.yml` — подключение единственного плагина;
-- `locale/*.json` и `icon.svg` — название и описание для менеджера плагинов на русском, английском, китайском, испанском и французском, а также значок.
+- `locale/*.json` и `icon.svg` — название и описание для менеджера плагинов на восьми языках, а также значок.
 
 ```sh
 npm test
 ```
 
-Тест проверяет формат сумм, пять языковых словарей, приоритет свежего ответа над устаревшим снимком, автообновление, сохранение последней суммы при ошибке фонового запроса, скрытие строки без входа и очистку таймера. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
+Тест проверяет формат сумм, восемь языковых словарей, загрузку и сохранение настроек, ручное обновление, интервалы, бонусную строку, время успешного обновления, паузу при скрытом окне, приоритет свежего ответа, сохранение последней суммы при ошибке, скрытие строки без входа и очистку таймера. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
 
 Лицензия MIT, см. [LICENSE](LICENSE).
 
 ## English summary
 
-A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row and keeps it fresh automatically. It only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, and French; other languages fall back to English. Install the package [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) through the DSH plugin manager (from npm, a GitHub release `.tgz`, or a local checkout). Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.
+A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row. It refreshes automatically at startup, on focus, and at a configurable interval, pauses while the window is hidden, and can refresh on demand by clicking the amount. An optional separate line shows the bonus balance, and the last successful update time is shown below. Click the gear to choose the interval (15 seconds, 30 seconds, 1 minute, or 5 minutes) and toggle bonuses; these display preferences are saved only in this browser's local storage under `dsh-deepseek-wallet-footer:settings`.
+
+The plugin only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, French, German, Japanese, and Portuguese; other languages fall back to English. Install [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) from npm through the DSH plugin manager, or use a GitHub release `.tgz`. Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.

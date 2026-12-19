@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Saldo do DeepSeek acima do login",
+    "description": "Mostra o saldo monetário da conta integrada do DeepSeek Harness acima da linha de login e o atualiza automaticamente. Não usa chaves de API, não gasta fundos nem substitui o cartão de conta integrado."
+  }
+}
