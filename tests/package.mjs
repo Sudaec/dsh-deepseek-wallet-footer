@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.equal(manifest.name, 'dsh-deepseek-wallet-footer');
-assert.equal(manifest.version, '1.2.0');
+assert.equal(manifest.version, '1.3.0');
+assert.match(manifest.author, /Sudaec/);
+assert.match(manifest.author, /DeepSeek/);
+assert.equal(manifest.contributors.length, 2, 'both co-authors are credited');
+assert.ok(manifest.contributors.some(person => person.name === 'Sudaec'));
+assert.ok(manifest.contributors.some(person => /DeepSeek/.test(person.name)));
 assert.equal(manifest.private, undefined);
 assert.equal(manifest.type, 'module');
 assert.equal(manifest.engines.dsh, '^0.3.0-rc.4');
@@ -43,8 +48,25 @@ const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
 assert.match(patch, /name: dsh-deepseek-wallet-footer/);
 const cli = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
 assert.match(cli, /export function apply/);
-for (const needed of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+for (const needed of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'AGENTS.md', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
   assert.ok(manifest.files.includes(needed), 'not packaged: ' + needed);
 }
 assert.ok(!manifest.files.includes('tests'), 'tests need not be shipped to runtime');
+const agents = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+for (const source of [
+  'https://api-docs.deepseek.com/quick_start/pricing/',
+  'https://www.gov.cn/',
+  'https://www.gov.cn/gongbao/2025/issue_12406/202511/content_7048922.html',
+  'https://www.gov.cn/gongbao/2026/issue_13106/202611/content_7086651.html',
+]) assert.ok(agents.includes(source), 'agent guide cites source: ' + source);
+assert.match(agents, /зашиты в код вручную/i);
+assert.match(agents, /не обновляет расписание и не напоминает/i);
+assert.match(agents, /CHINA_HOLIDAYS/);
+assert.match(agents, /PEAK_WINDOWS/);
+for (const credit of ['Александр (Sudaec)', 'DeepSeek']) assert.ok(agents.includes(credit), 'agent guide credits ' + credit);
+const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+assert.match(license, /Copyright \(c\) 2026 Sudaec and DeepSeek AI/);
+const code = fs.readFileSync(path.join(root, 'client.js'), 'utf8');
+assert.match(code, /обновляются вручную/);
+assert.doesNotMatch(code, /REMINDER|scheduleNeedsReview|reminderTitle/, 'no reminder or update fetcher was added');
 console.log('Манифест, локали, значок и состав пакета проверены.');

@@ -17,7 +17,8 @@ let timerDelay;
 let intervals = 0;
 let cleared = 0;
 let data;
-let now = 1000;
+const BASE = Date.parse('2026-12-29T18:09:00Z'); // Tuesday 21:09 Moscow, 02:09 Wednesday Beijing
+let now = BASE + 1000;
 let calls = 0;
 let lastClient;
 let remoteReply;
@@ -99,10 +100,8 @@ const ready = (cny, usd, bonus) => ({
   status: 'ready', value: [{ currency: 'USD', balance: usd }, { currency: 'CNY', balance: cny }],
   bonusWallets: bonus === undefined ? [] : [{ currency: 'CNY', balance: bonus }],
 });
-const clock = timestamp => {
-  const date = new ClockDate(timestamp);
-  return [date.getHours(), date.getMinutes(), date.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');
-};
+// The default display zone is Moscow, regardless of the machine running tests.
+const clock = timestamp => clockIn(timestamp, 'Europe/Moscow');
 
 vm.runInNewContext(code, { window: wins, document: doc, navigator: { language: 'ru-RU' }, Date: ClockDate });
 assert.equal(plugin.id, 'dsh-deepseek-wallet-footer');
@@ -116,11 +115,17 @@ assert.equal(typeof registration.component, 'function');
 
 const dictionaries = registeredLocales.get('deepseek-wallet-footer');
 assert.deepEqual(Object.keys(dictionaries).sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']);
-const messageKeys = ['bonus', 'failed', 'hint', 'interval', 'interval15', 'interval30', 'interval300', 'interval60', 'label', 'loading', 'refresh', 'refreshNow', 'settings', 'showBonus', 'updatedAt'];
+const messageKeys = [
+  'allDayLow', 'bonus', 'city', 'country', 'failed', 'highNow', 'hint', 'interval', 'interval15', 'interval30',
+  'interval300', 'interval60', 'label', 'loading', 'lowNow', 'lowSchedule', 'peakSchedule', 'refresh',
+  'refreshNow', 'settings', 'showBonus', 'tariffHint', 'tariffNote', 'today', 'tomorrow', 'unitDay',
+  'unitHour', 'unitMinute', 'unitSecond', 'updatedAt',
+];
 for (const [locale, dictionary] of Object.entries(dictionaries)) {
   assert.deepEqual(Object.keys(dictionary).sort(), [...messageKeys].sort(), 'complete dictionary: ' + locale);
   for (const key of messageKeys) assert.ok(dictionary[key].length > 0 && !dictionary[key].includes('\uFFFD'), locale + '.' + key);
   assert.ok(dictionary.updatedAt.includes('{time}'), 'time placeholder: ' + locale);
+  assert.ok(dictionary.lowNow.includes('{time}') && dictionary.highNow.includes('{time}'), 'countdown placeholder: ' + locale);
 }
 
 const render = (wide = true) => { cursor = 0; return registration.component({ wide }); };
@@ -130,11 +135,34 @@ const amountButton = node => controls(node)?.children[0] ?? null;
 const gearButton = node => controls(node)?.children[1] ?? null;
 const amountText = node => amountButton(node)?.children[0];
 const labelOf = node => mainRow(node).children[0].children[0];
-const bonusRow = node => node.children[1] ?? null;
+const childBy = (node, key) => node?.children?.find(child => child && child.props && child.props[key]) ?? null;
+const deepBy = (node, key) => {
+  if (!node || typeof node !== 'object') return null;
+  if (node.props?.[key]) return node;
+  for (const child of node.children || []) {
+    const found = deepBy(child, key);
+    if (found) return found;
+  }
+  return null;
+};
+const bonusRow = node => childBy(node, 'data-deepseek-wallet-bonus');
 const bonusLabel = node => bonusRow(node)?.children[0]?.children[0];
 const bonusText = node => bonusRow(node)?.children[1]?.children[0];
-const updatedText = node => node.children[2]?.children[0];
-const panel = node => node.children[3] ?? null;
+const tariffRow = node => childBy(node, 'data-deepseek-wallet-tariff');
+const tariffText = node => tariffRow(node)?.children[1]?.children[0] ?? null;
+const updatedRow = node => childBy(node, 'data-deepseek-wallet-updated');
+const updatedText = node => updatedRow(node)?.children[0];
+const panel = node => childBy(node, 'data-deepseek-wallet-settings');
+const countrySelect = node => deepBy(panel(node), 'data-deepseek-wallet-country');
+const citySelect = node => deepBy(panel(node), 'data-deepseek-wallet-timezone');
+const scheduleBlock = node => childBy(panel(node), 'data-deepseek-wallet-schedule');
+const intervalSelect = node => deepBy(panel(node), 'data-deepseek-wallet-interval');
+const scheduleDays = node => scheduleBlock(node)?.children.filter(child => child.props?.['data-deepseek-wallet-schedule-day']) ?? [];
+const bonusToggle = node => panel(node)?.children[5]?.children[0] ?? null;
+const settingsRefresh = node => panel(node)?.children[6] ?? null;
+const clockIn = (timestamp, timezone) => new Intl.DateTimeFormat('en-GB', {
+  timeZone: timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+}).format(new RealDate(timestamp));
 
 // Saved preferences are loaded after mount: 30 s interval, bonuses hidden.
 // The first render itself touches no service and shows no amount before sign-in state arrives.
@@ -155,7 +183,10 @@ node = render();
 assert.equal(labelOf(node), 'Баланс DeepSeek');
 assert.equal(amountText(node), '$1.67 + ¥83.00');
 assert.equal(bonusRow(node), null, 'saved showBonus=false is respected');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(1000));
+assert.equal(tariffRow(node)?.props['data-tariff'], 'low');
+assert.equal(tariffText(node), 'Низкий тариф · ещё 6 ч 50 мин');
+assert.match(tariffRow(node).props.title, /09:00–12:00 и 14:00–18:00/);
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 1000));
 assert.equal(calls, 1);
 assert.equal(lastClient.locale, 'ru');
 assert.equal(lastClient.version, '0.3.0-rc.4');
@@ -173,7 +204,7 @@ assert.equal(JSON.parse(storageData.get(SETTINGS_KEY)).intervalSeconds, 30, 'loa
 
 // Clicking the amount refreshes immediately, even far from the timer interval.
 remoteReply = { ok: true, value: ready('84.00', '1.50', '7.50') };
-now = 2000;
+now = BASE + 2000;
 amountButton(node).props.onClick();
 node = render();
 assert.equal(amountButton(node).props.disabled, true);
@@ -182,7 +213,7 @@ assert.equal(amountText(node), '$1.67 + ¥83.00', 'old value stays visible while
 await wait();
 node = render();
 assert.equal(amountText(node), '$1.50 + ¥84.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(2000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 2000));
 assert.equal(calls, 2);
 assert.equal(amountButton(node).props.disabled, false);
 assert.equal(amountButton(node).props['aria-busy'], 'false');
@@ -195,43 +226,100 @@ let settingsPanelNode = panel(node);
 assert.ok(settingsPanelNode);
 assert.equal(settingsPanelNode.props['data-deepseek-wallet-settings'], true);
 assert.equal(settingsPanelNode.children[0].children[0], 'Настройки баланса');
-const intervalRow = settingsPanelNode.children[1];
-const intervalSelect = intervalRow.children[1];
+assert.equal(tariffRow(node), null, 'the compact tariff line gives way to the settings schedule while open');
+
+// Time zone is picked in two steps: country first, then its main city.
+assert.equal(countrySelect(node).props.value, 'RU');
+assert.equal(countrySelect(node).props['aria-label'], 'Страна');
+assert.equal(countrySelect(node).children.length, 50);
+assert.equal(countrySelect(node).children[0].children[0], 'Россия');
+assert.equal(citySelect(node).props.value, 'Europe/Moscow');
+assert.equal(citySelect(node).props['aria-label'], 'Город');
+assert.deepEqual(citySelect(node).children.map(option => option.children[0]), [
+  'Москва · UTC+3', 'Калининград · UTC+2', 'Самара · UTC+4', 'Екатеринбург · UTC+5',
+  'Омск · UTC+6', 'Новосибирск · UTC+7', 'Иркутск · UTC+8', 'Якутск · UTC+9',
+  'Владивосток · UTC+10', 'Магадан · UTC+11', 'Петропавловск-Камчатский · UTC+12',
+]);
+
+// The schedule immediately shows expensive hours in the chosen zone and
+// marks days without a peak window as fully cheap: here New Year's Day and
+// the weekend, followed by the first working Monday of 2027.
+const scheduleNode = scheduleBlock(node);
+assert.ok(scheduleNode);
+assert.equal(scheduleNode.props['data-deepseek-wallet-schedule'], true);
+assert.equal(scheduleNode.children[0].children[0], 'Низкий тариф · ещё 6 ч 50 мин');
+assert.equal(scheduleNode.children[1].children[0], 'Высокий тариф по этому поясу:');
+const days = scheduleDays(node);
+assert.equal(days.length, 7);
+assert.equal(days[0].children[0], 'Сегодня: 04:00–07:00, 09:00–13:00');
+assert.equal(days[1].children[0], 'Завтра: 04:00–07:00, 09:00–13:00');
+assert.ok(days[2].children[0].endsWith(': 04:00–07:00, 09:00–13:00'));
+assert.ok(!days[2].children[0].startsWith('Сегодня') && !days[2].children[0].startsWith('Завтра'), 'later days carry a short date');
+assert.ok(days[3].children[0].endsWith(': низкий тариф весь день'), 'holiday is fully off-peak');
+assert.ok(days[4].children[0].endsWith(': низкий тариф весь день'));
+assert.ok(days[5].children[0].endsWith(': низкий тариф весь день'));
+assert.ok(days[6].children[0].endsWith(': 04:00–07:00, 09:00–13:00'));
+assert.ok(scheduleNode.children[9].children[0].startsWith('Остальное время — низкий тариф'));
+assert.ok(scheduleNode.children[10].children[0].includes('вдвое дешевле'));
+
+// Country first, then city. A new country selects its main city, changing
+// the city updates the preview, and returning to Russia selects Moscow.
+countrySelect(node).props.onChange({ target: { value: 'US' } });
+node = render();
+assert.equal(countrySelect(node).props.value, 'US');
+assert.equal(citySelect(node).props.value, 'America/New_York');
+assert.deepEqual(citySelect(node).children.map(option => option.children[0]), [
+  'Нью-Йорк · UTC−5', 'Чикаго · UTC−6', 'Денвер · UTC−7', 'Финикс · UTC−7',
+  'Лос-Анджелес · UTC−8', 'Анкоридж · UTC−9', 'Гонолулу · UTC−10',
+]);
+assert.equal(JSON.parse(storageData.get(SETTINGS_KEY)).timezone, 'America/New_York');
+citySelect(node).props.onChange({ target: { value: 'America/Los_Angeles' } });
+node = render();
+assert.equal(citySelect(node).props.value, 'America/Los_Angeles');
+assert.equal(JSON.parse(storageData.get(SETTINGS_KEY)).timezone, 'America/Los_Angeles');
+assert.equal(scheduleDays(node).length, 7, 'schedule follows the newly chosen city');
+countrySelect(node).props.onChange({ target: { value: 'RU' } });
+node = render();
+assert.equal(countrySelect(node).props.value, 'RU');
+assert.equal(citySelect(node).props.value, 'Europe/Moscow', 'Russia defaults to its main city');
+assert.equal(JSON.parse(storageData.get(SETTINGS_KEY)).timezone, 'Europe/Moscow');
+assert.equal(scheduleDays(node)[0].children[0], 'Сегодня: 04:00–07:00, 09:00–13:00');
+
+const intervalRow = settingsPanelNode.children[4];
+const intervalSelectControl = intervalRow.children[1];
 assert.equal(intervalRow.children[0].children[0], 'Интервал обновления');
-assert.equal(intervalSelect.props.value, '30');
-assert.equal(intervalSelect.props['aria-label'], 'Интервал обновления');
-assert.deepEqual(intervalSelect.children.map(option => option.children[0]), ['15 секунд', '30 секунд', '1 минута', '5 минут']);
-const bonusToggle = settingsPanelNode.children[2].children[0];
-assert.equal(bonusToggle.type, 'input');
-assert.equal(bonusToggle.props.type, 'checkbox');
-assert.equal(bonusToggle.props.checked, false);
-assert.equal(settingsPanelNode.children[2].children[1].children[0], 'Показывать бонусный баланс');
-const settingsRefresh = settingsPanelNode.children[3];
-assert.equal(settingsRefresh.type, 'button');
-assert.equal(settingsRefresh.children[0], 'Обновить сейчас');
-assert.equal(settingsRefresh.props.disabled, false);
+assert.equal(intervalSelectControl.props.value, '30');
+assert.equal(intervalSelectControl.props['aria-label'], 'Интервал обновления');
+assert.deepEqual(intervalSelectControl.children.map(option => option.children[0]), ['15 секунд', '30 секунд', '1 минута', '5 минут']);
+assert.equal(bonusToggle(node).type, 'input');
+assert.equal(bonusToggle(node).props.type, 'checkbox');
+assert.equal(bonusToggle(node).props.checked, false);
+assert.equal(settingsPanelNode.children[5].children[1].children[0], 'Показывать бонусный баланс');
+assert.equal(settingsRefresh(node).type, 'button');
+assert.equal(settingsRefresh(node).children[0], 'Обновить сейчас');
+assert.equal(settingsRefresh(node).props.disabled, false);
 
 // Turning bonuses on shows the separate line immediately and persists only our settings key.
-bonusToggle.props.onChange({ target: { checked: true } });
+bonusToggle(node).props.onChange({ target: { checked: true } });
 node = render();
-assert.equal(panel(node).children[2].children[0].props.checked, true);
+assert.equal(bonusToggle(node).props.checked, true);
 assert.equal(bonusRow(node)?.props['data-deepseek-wallet-bonus'], true);
 assert.equal(bonusLabel(node), 'Бонусный баланс');
 assert.equal(bonusText(node), '¥7.50');
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true });
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow' });
 assert.equal(calls, 2);
 
 // Changing the interval persists; unsupported values are rejected by normalization.
-panel(node).children[1].children[1].props.onChange({ target: { value: '60' } });
+intervalSelect(node).props.onChange({ target: { value: '60' } });
 node = render();
-assert.equal(panel(node).children[1].children[1].props.value, '60');
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 60, showBonus: true });
-panel(node).children[1].children[1].props.onChange({ target: { value: '30' } });
+assert.equal(intervalSelect(node).props.value, '60');
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 60, showBonus: true, timezone: 'Europe/Moscow' });
+intervalSelect(node).props.onChange({ target: { value: '30' } });
 node = render();
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true });
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow' });
 
 // With a 30-second interval there is no server call yet at 15 seconds.
-now = 17000;
+now = BASE + 17000;
 remoteReply = { ok: true, value: ready('80.00', '1.40', '6.00') };
 timerCallback();
 await wait();
@@ -239,34 +327,34 @@ assert.equal(calls, 2);
 assert.equal(cleared, 0);
 
 // At 30 seconds the periodic refresh runs and updates amount, bonus and timestamp.
-now = 32000;
+now = BASE + 32000;
 timerCallback();
 await wait();
 node = render();
 assert.equal(amountText(node), '$1.40 + ¥80.00');
 assert.equal(bonusText(node), '¥6.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(32000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 32000));
 assert.equal(calls, 3);
 
 // The "Refresh now" button in the panel performs the same immediate refresh.
 remoteReply = { ok: true, value: ready('79.00', '1.30', '5.50') };
-now = 33000;
-panel(node).children[3].props.onClick();
+now = BASE + 33000;
+settingsRefresh(node).props.onClick();
 node = render();
-assert.equal(panel(node).children[3].props.disabled, true);
+assert.equal(settingsRefresh(node).props.disabled, true);
 assert.equal(amountButton(node).props.disabled, true);
 await wait();
 node = render();
 assert.equal(amountText(node), '$1.30 + ¥79.00');
 assert.equal(bonusText(node), '¥5.50');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(33000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 33000));
 assert.equal(calls, 4);
-assert.equal(panel(node).children[3].props.disabled, false);
+assert.equal(settingsRefresh(node).props.disabled, false);
 
 // Hidden/minimized windows make no background requests and do not touch state.
 doc.hidden = true;
 doc.visibilityState = 'hidden';
-now = 70000;
+now = BASE + 70000;
 data = state(binary('82.00'));
 remoteReply = { ok: true, value: ready('70.00', '1.00', '4.00') };
 timerCallback();
@@ -274,7 +362,7 @@ await wait();
 node = render();
 assert.equal(calls, 4, 'no request while hidden, even past the interval');
 assert.equal(amountText(node), '$1.30 + ¥79.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(33000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 33000));
 
 // Becoming visible again reads the native snapshot and refreshes immediately.
 doc.hidden = false;
@@ -285,7 +373,7 @@ node = render();
 assert.equal(calls, 5);
 assert.equal(amountText(node), '$1.00 + ¥70.00');
 assert.equal(bonusText(node), '¥4.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(70000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 70000));
 
 // Returning focus refreshes immediately; a failed background call keeps the last value/time.
 remoteReply = { ok: false, error: { code: 'temporary' } };
@@ -295,21 +383,21 @@ node = render();
 assert.equal(calls, 6);
 assert.equal(amountText(node), '$1.00 + ¥70.00', 'failed refresh does not erase the last shown balance');
 assert.equal(bonusText(node), '¥4.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(70000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 70000));
 assert.equal(amountButton(node).props.disabled, false);
 
 // Another configured interval elapses, then the native snapshot wins over fresh data.
 remoteReply = { ok: true, value: ready('75.00', '1.10', '4.50') };
-now = 100000;
+now = BASE + 100000;
 timerCallback();
 await wait();
 node = render();
 assert.equal(calls, 7);
 assert.equal(amountText(node), '$1.10 + ¥75.00');
 assert.equal(bonusText(node), '¥4.50');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(100000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 100000));
 
-now = 101000;
+now = BASE + 101000;
 data = state(binary('82.00'));
 timerCallback();
 await wait();
@@ -317,7 +405,7 @@ node = render();
 assert.equal(calls, 7, 'reading the native snapshot needs no extra server call');
 assert.equal(amountText(node), '¥82.00');
 assert.equal(bonusText(node), '¥999.00');
-assert.equal(updatedText(node), 'Обновлено в ' + clock(101000));
+assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 101000));
 
 // Each supported language translates the row, bonus line, time, tooltip and buttons.
 // Amounts themselves keep the same currency format in every language.
@@ -333,6 +421,10 @@ const failedTexts = {
   ru: 'Не удалось обновить', en: 'Refresh failed', zh: '刷新失败', es: 'Error al actualizar',
   fr: 'Échec de l’actualisation', de: 'Abruf fehlgeschlagen', ja: '更新に失敗しました', pt: 'Falha ao atualizar',
 };
+const mainCityLabels = {
+  ru: 'Москва · UTC+3', en: 'Moscow · UTC+3', zh: '莫斯科 · UTC+3', es: 'Moscú · UTC+3',
+  fr: 'Moscou · UTC+3', de: 'Moskau · UTC+3', ja: 'モスクワ · UTC+3', pt: 'Moscou · UTC+3',
+};
 for (const locale of Object.keys(labels)) {
   activeLocale = locale;
   const localized = render();
@@ -340,17 +432,30 @@ for (const locale of Object.keys(labels)) {
   assert.equal(localized.props.title, dictionaries[locale].hint, 'tooltip: ' + locale);
   assert.equal(amountText(localized), '¥82.00', 'amount format is locale-independent: ' + locale);
   assert.equal(bonusLabel(localized), bonusLabels[locale], 'bonus label: ' + locale);
-  assert.equal(updatedText(localized), dictionaries[locale].updatedAt.replace('{time}', clock(101000)), 'time: ' + locale);
+  assert.equal(updatedText(localized), dictionaries[locale].updatedAt.replace('{time}', clock(BASE + 101000)), 'time: ' + locale);
   assert.equal(amountButton(localized).props.title, dictionaries[locale].refresh);
   assert.equal(gearButton(localized).props.title, dictionaries[locale].settings);
   assert.equal(panel(localized).children[0].children[0], dictionaries[locale].settings);
-  assert.equal(panel(localized).children[1].children[0].children[0], dictionaries[locale].interval);
-  assert.deepEqual(panel(localized).children[1].children[1].children.map(option => option.children[0]), ['interval15', 'interval30', 'interval60', 'interval300'].map(key => dictionaries[locale][key]));
-  assert.equal(panel(localized).children[2].children[1].children[0], dictionaries[locale].showBonus);
-  assert.equal(panel(localized).children[3].children[0], dictionaries[locale].refreshNow);
+  assert.equal(panel(localized).children[1].children[0].children[0], dictionaries[locale].country);
+  assert.equal(countrySelect(localized).props['aria-label'], dictionaries[locale].country);
+  assert.equal(panel(localized).children[2].children[0].children[0], dictionaries[locale].city);
+  assert.equal(citySelect(localized).props['aria-label'], dictionaries[locale].city);
+  assert.equal(citySelect(localized).children[0].children[0], mainCityLabels[locale], 'main city is translated: ' + locale);
+  assert.equal(citySelect(localized).children.length, 11, 'all Russian cities stay available: ' + locale);
+  assert.equal(scheduleBlock(localized).children[0].children[0], dictionaries[locale].lowNow.replace('{time}', '6 ' + dictionaries[locale].unitHour + ' 49 ' + dictionaries[locale].unitMinute), 'tariff status: ' + locale);
+  assert.equal(scheduleBlock(localized).children[1].children[0], dictionaries[locale].peakSchedule, 'schedule title: ' + locale);
+  assert.equal(scheduleBlock(localized).children[9].children[0], dictionaries[locale].lowSchedule, 'low schedule note: ' + locale);
+  assert.equal(scheduleBlock(localized).children[10].children[0], dictionaries[locale].tariffNote, 'tariff note: ' + locale);
+  assert.equal(tariffRow(localized), null, 'compact line hidden while settings are open: ' + locale);
+  assert.equal(panel(localized).children[4].children[0].children[0], dictionaries[locale].interval);
+  assert.deepEqual(intervalSelect(localized).children.map(option => option.children[0]), ['interval15', 'interval30', 'interval60', 'interval300'].map(key => dictionaries[locale][key]));
+  assert.equal(panel(localized).children[5].children[1].children[0], dictionaries[locale].showBonus);
+  assert.equal(settingsRefresh(localized).children[0], dictionaries[locale].refreshNow);
 }
 activeLocale = 'it';
-assert.equal(labelOf(render()), labels.en, 'unsupported UI language falls back to English');
+const italian = render();
+assert.equal(labelOf(italian), labels.en, 'unsupported UI language falls back to English');
+assert.equal(citySelect(italian).children[0].children[0], 'Moscow · UTC+3', 'unsupported language falls back to English city names');
 activeLocale = 'ru';
 
 // Native failure is shown in the active language; no bonus line or stale time remains.
@@ -415,11 +520,108 @@ assert.equal(fmt(undefined), 'Баланс…');
 assert.equal(fmt({ status: 'ready', value: [{ currency: 'CNY', balance: 'bad' }] }), 'Не удалось обновить');
 const settingsCode = code.slice(code.indexOf('const DEFAULT_SETTINGS'), code.indexOf('function clockTime('));
 const normalizeSettings = new Function(settingsCode + '\nreturn normalizeSettings;')();
-assert.deepEqual(normalizeSettings(undefined), { intervalSeconds: 15, showBonus: true });
-assert.deepEqual(normalizeSettings({ intervalSeconds: 1, showBonus: 'yes' }), { intervalSeconds: 15, showBonus: true });
-assert.deepEqual(normalizeSettings({ intervalSeconds: 300, showBonus: false }), { intervalSeconds: 300, showBonus: false });
+assert.deepEqual(normalizeSettings(undefined), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 1, showBonus: 'yes' }), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 300, showBonus: false }), { intervalSeconds: 300, showBonus: false, timezone: 'Europe/Moscow' });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 30, showBonus: false, timezone: 'Mars/Olympus' }), { intervalSeconds: 30, showBonus: false, timezone: 'Europe/Moscow' });
+assert.equal(normalizeSettings({ timezone: 'Asia/Tokyo' }).timezone, 'Asia/Tokyo');
+
+// Country/city data: every offered zone must be a real IANA zone.
+const countriesCode = code.slice(code.indexOf('const COUNTRIES'), code.indexOf('const TIMEZONE_IDS'));
+const countries = new Function(countriesCode + '\nreturn COUNTRIES;')();
+assert.equal(countries.length, 50);
+const offeredZones = countries.flatMap(country => country.zones);
+assert.equal(new Set(offeredZones.map(zone => zone.id)).size, offeredZones.length, 'each city has its own zone id');
+for (const zone of offeredZones) {
+  assert.ok(typeof zone.city === 'string' && zone.city.length > 1, zone.id);
+  assert.doesNotThrow(() => new Intl.DateTimeFormat('ru', { timeZone: zone.id }).format(0), 'real IANA zone: ' + zone.id);
+}
+assert.equal(countries[0].code, 'RU');
+assert.equal(countries[0].zones[0].id, 'Europe/Moscow', 'Russia defaults to Moscow');
+
+// City names are pulled automatically from the active DSH interface language.
+const cityCode = code.slice(code.indexOf('const CITY_NAMES = {'), code.indexOf('// DeepSeek API peak hours'));
+const cityNames = new Function(cityCode + '\nreturn CITY_NAMES;')();
+for (const language of ['en', 'zh', 'ja']) {
+  assert.equal(Object.keys(cityNames[language]).length, offeredZones.length, 'complete city dictionary: ' + language);
+  for (const zone of offeredZones) assert.ok(cityNames[language][zone.id]?.length > 1, language + ': ' + zone.id);
+}
+for (const language of ['en', 'es', 'fr', 'de', 'pt']) {
+  for (const zone of offeredZones) {
+    const name = cityNames[language]?.[zone.id] || cityNames.en[zone.id];
+    assert.ok(name && name.length > 1, language + ' city fallback: ' + zone.id);
+    assert.doesNotMatch(name, /[\u0400-\u04FF]/, 'no Russian text in Latin-script city dictionary: ' + language + ': ' + zone.id);
+  }
+}
+
+// Tariff clock is anchored to Beijing time no matter where the user is.
+const scheduleConstants = code.slice(code.indexOf('const BEIJING_OFFSET_MS'), code.indexOf('const MESSAGES = {'));
+const scheduleCode = code.slice(code.indexOf('const zoneFormatters'), code.indexOf('const regionNameFormatters'));
+const scheduleApi = new Function(scheduleConstants + '\n' + scheduleCode +
+  '\nreturn { tariffState, formatRemaining, upcomingPeakSchedule, zoneOffsetMinutes, utcOffsetLabel, clockTime };')();
+const at = iso => Date.parse(iso);
+const nextAt = iso => {
+  const state = scheduleApi.tariffState(at(iso));
+  return [state.low, new RealDate(state.nextChange).toISOString()];
+};
+// Tuesday 21:09 Moscow = Wednesday 02:09 Beijing: off-peak until Beijing 09:00.
+assert.deepEqual(nextAt('2026-12-29T18:09:00Z'), [true, '2026-12-30T01:00:00.000Z']);
+assert.deepEqual(nextAt('2026-12-30T02:30:00Z'), [false, '2026-12-30T04:00:00.000Z'], 'Beijing 10:30 is peak');
+assert.deepEqual(nextAt('2026-12-30T04:00:00Z'), [true, '2026-12-30T06:00:00.000Z'], 'Beijing 12:00 is already off-peak');
+assert.deepEqual(nextAt('2026-12-30T04:30:00Z'), [true, '2026-12-30T06:00:00.000Z'], 'lunch break is off-peak');
+assert.deepEqual(nextAt('2026-12-30T06:00:00Z'), [false, '2026-12-30T10:00:00.000Z'], 'Beijing 14:00 is peak');
+assert.deepEqual(nextAt('2026-12-25T10:00:00Z'), [true, '2026-12-28T01:00:00.000Z'], 'Friday 18:00 Beijing runs off-peak through the weekend');
+assert.deepEqual(nextAt('2026-12-26T03:00:00Z'), [true, '2026-12-28T01:00:00.000Z'], 'Saturday is off-peak all day');
+// Chinese public holidays (official State Council calendars for 2026 and 2027).
+assert.deepEqual(nextAt('2026-10-01T02:00:00Z'), [true, '2026-10-08T01:00:00.000Z'], 'National Day week is off-peak');
+assert.deepEqual(nextAt('2027-02-08T02:00:00Z'), [true, '2027-02-15T01:00:00.000Z'], 'Spring Festival 2027 is off-peak');
+assert.deepEqual(nextAt('2027-06-09T02:00:00Z'), [true, '2027-06-10T01:00:00.000Z'], 'Dragon Boat Day 2027 is off-peak');
+// Adjusted weekend workdays still count as weekends for peak pricing.
+assert.deepEqual(nextAt('2027-01-31T02:00:00Z'), [true, '2027-02-01T01:00:00.000Z'], 'Sunday is still off-peak');
+assert.deepEqual(nextAt('2027-05-08T02:00:00Z'), [true, '2027-05-10T01:00:00.000Z'], 'adjusted Saturday workday stays off-peak');
+
+const ruUnit = key => dictionaries.ru[key] ?? key;
+assert.equal(scheduleApi.formatRemaining((6 * 3600 + 51 * 60) * 1000, ruUnit), '6 ч 51 мин');
+assert.equal(scheduleApi.formatRemaining((2 * 86400 + 15 * 3600) * 1000, ruUnit), '2 д 15 ч');
+assert.equal(scheduleApi.formatRemaining(90 * 60 * 1000, ruUnit), '1 ч 30 мин');
+assert.equal(scheduleApi.formatRemaining(59 * 1000, ruUnit), '59 с');
+assert.equal(scheduleApi.formatRemaining(0, ruUnit), '0 с');
+
+// Schedule preview: seven local days in the chosen city, starting today.
+const moscowWeek = scheduleApi.upcomingPeakSchedule('Europe/Moscow', at('2026-12-23T12:00:00Z'));
+assert.deepEqual(moscowWeek.map(day => day.key), ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29']);
+assert.deepEqual(moscowWeek[0].ranges, ['04:00–07:00', '09:00–13:00']);
+assert.deepEqual(moscowWeek[2].ranges, ['04:00–07:00', '09:00–13:00']);
+assert.deepEqual(moscowWeek[3].ranges, [], 'Saturday is fully off-peak');
+assert.deepEqual(moscowWeek[4].ranges, [], 'Sunday is fully off-peak');
+assert.deepEqual(moscowWeek[5].ranges, ['04:00–07:00', '09:00–13:00'], 'Monday peak resumes');
+assert.deepEqual(scheduleApi.upcomingPeakSchedule('Asia/Shanghai', at('2026-12-23T12:00:00Z'))[0].ranges, ['09:00–12:00', '14:00–18:00']);
+assert.deepEqual(scheduleApi.upcomingPeakSchedule('Asia/Kolkata', at('2026-12-23T12:00:00Z'))[0].ranges, ['06:30–09:30', '11:30–15:30'], 'half-hour offset');
+assert.deepEqual(scheduleApi.upcomingPeakSchedule('Asia/Tokyo', at('2026-12-23T12:00:00Z'))[0].ranges, ['10:00–13:00', '15:00–19:00']);
+
+// Western zones may put a Beijing morning window on the previous local date.
+const newYorkWinter = scheduleApi.upcomingPeakSchedule('America/New_York', at('2026-12-23T12:00:00Z'));
+assert.deepEqual(newYorkWinter[0].ranges, ['01:00–05:00', '20:00–23:00']);
+const newYorkSummer = scheduleApi.upcomingPeakSchedule('America/New_York', at('2027-07-14T12:00:00Z'));
+assert.deepEqual(newYorkSummer[0].ranges, ['02:00–06:00', '21:00–24:00'], 'daylight saving shifts the ranges');
+const anchorage = scheduleApi.upcomingPeakSchedule('America/Anchorage', at('2026-12-23T12:00:00Z'));
+assert.deepEqual(anchorage[0].ranges, ['00:00–01:00', '16:00–19:00', '21:00–24:00'], 'cross-midnight windows are split');
+
+// Year boundary and holidays are visible in the selected city's week.
+const holidayWeek = scheduleApi.upcomingPeakSchedule('Europe/Moscow', at('2026-12-29T18:09:00Z'));
+assert.deepEqual(holidayWeek.map(day => day.key), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
+assert.deepEqual(holidayWeek[2].ranges, ['04:00–07:00', '09:00–13:00']);
+assert.deepEqual(holidayWeek[3].ranges, [], 'New Year holiday is off-peak');
+assert.deepEqual(holidayWeek[4].ranges, []);
+assert.deepEqual(holidayWeek[5].ranges, []);
+assert.deepEqual(holidayWeek[6].ranges, ['04:00–07:00', '09:00–13:00'], 'first working Monday of 2027');
+assert.equal(scheduleApi.clockTime(at('2026-12-30T02:30:45Z'), 'Asia/Shanghai'), '10:30:45');
+assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('America/New_York', at('2027-01-15T12:00:00Z'))), 'UTC−5');
+assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('America/New_York', at('2027-07-15T12:00:00Z'))), 'UTC−4');
+assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('Asia/Kolkata', at('2027-01-15T12:00:00Z'))), 'UTC+5:30');
+
 assert.doesNotMatch(code, /\b(sessionStorage|document\.cookie|fetch\()/);
 assert.match(code, /SETTINGS_KEY = 'dsh-deepseek-wallet-footer:settings'/);
 assert.match(code, /getBalance\(client\)/);
 assert.match(code, /id:\s*'dsh-deepseek-wallet-footer'/);
-console.log('Восемь языков, настройки, ручное обновление, бонусы, время и пауза при скрытом окне проверены.');
+console.log('Восемь языков, настройки, ручное обновление, бонусы, время, выбор страны и города, тарифы DeepSeek и пауза при скрытом окне проверены.');

@@ -49,9 +49,279 @@ window.__ModuleLoader__.load({
     const TICK_MS = 1500;
     const LOCALE_NAMESPACE = 'deepseek-wallet-footer';
     const SETTINGS_KEY = 'dsh-deepseek-wallet-footer:settings';
-    const DEFAULT_SETTINGS = Object.freeze({ intervalSeconds: 15, showBonus: true });
+    const DEFAULT_SETTINGS = Object.freeze({ intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
     const INTERVAL_OPTIONS = [15, 30, 60, 300];
     const INTERVAL_KEYS = { 15: 'interval15', 30: 'interval30', 60: 'interval60', 300: 'interval300' };
+    // Country first, then the main city / time zone inside it. IANA zone IDs
+    // keep daylight saving correct for countries that observe it.
+    const COUNTRIES = [
+      { code: 'RU', name: 'Россия', zones: [
+        { id: 'Europe/Moscow', city: 'Москва' },
+        { id: 'Europe/Kaliningrad', city: 'Калининград' },
+        { id: 'Europe/Samara', city: 'Самара' },
+        { id: 'Asia/Yekaterinburg', city: 'Екатеринбург' },
+        { id: 'Asia/Omsk', city: 'Омск' },
+        { id: 'Asia/Novosibirsk', city: 'Новосибирск' },
+        { id: 'Asia/Irkutsk', city: 'Иркутск' },
+        { id: 'Asia/Yakutsk', city: 'Якутск' },
+        { id: 'Asia/Vladivostok', city: 'Владивосток' },
+        { id: 'Asia/Magadan', city: 'Магадан' },
+        { id: 'Asia/Kamchatka', city: 'Петропавловск-Камчатский' },
+      ] },
+      { code: 'BY', name: 'Беларусь', zones: [{ id: 'Europe/Minsk', city: 'Минск' }] },
+      { code: 'KZ', name: 'Казахстан', zones: [{ id: 'Asia/Almaty', city: 'Алматы' }] },
+      { code: 'CN', name: 'Китай', zones: [{ id: 'Asia/Shanghai', city: 'Пекин' }] },
+      { code: 'TR', name: 'Турция', zones: [{ id: 'Europe/Istanbul', city: 'Стамбул' }] },
+      { code: 'AE', name: 'ОАЭ', zones: [{ id: 'Asia/Dubai', city: 'Дубай' }] },
+      { code: 'TH', name: 'Таиланд', zones: [{ id: 'Asia/Bangkok', city: 'Бангкок' }] },
+      { code: 'AM', name: 'Армения', zones: [{ id: 'Asia/Yerevan', city: 'Ереван' }] },
+      { code: 'GE', name: 'Грузия', zones: [{ id: 'Asia/Tbilisi', city: 'Тбилиси' }] },
+      { code: 'AZ', name: 'Азербайджан', zones: [{ id: 'Asia/Baku', city: 'Баку' }] },
+      { code: 'UZ', name: 'Узбекистан', zones: [{ id: 'Asia/Tashkent', city: 'Ташкент' }] },
+      { code: 'KG', name: 'Киргизия', zones: [{ id: 'Asia/Bishkek', city: 'Бишкек' }] },
+      { code: 'RS', name: 'Сербия', zones: [{ id: 'Europe/Belgrade', city: 'Белград' }] },
+      { code: 'ME', name: 'Черногория', zones: [{ id: 'Europe/Podgorica', city: 'Подгорица' }] },
+      { code: 'CY', name: 'Кипр', zones: [{ id: 'Asia/Nicosia', city: 'Никосия' }] },
+      { code: 'DE', name: 'Германия', zones: [{ id: 'Europe/Berlin', city: 'Берлин' }] },
+      { code: 'FR', name: 'Франция', zones: [{ id: 'Europe/Paris', city: 'Париж' }] },
+      { code: 'GB', name: 'Великобритания', zones: [{ id: 'Europe/London', city: 'Лондон' }] },
+      { code: 'IT', name: 'Италия', zones: [{ id: 'Europe/Rome', city: 'Рим' }] },
+      { code: 'ES', name: 'Испания', zones: [{ id: 'Europe/Madrid', city: 'Мадрид' }] },
+      { code: 'PT', name: 'Португалия', zones: [{ id: 'Europe/Lisbon', city: 'Лиссабон' }] },
+      { code: 'NL', name: 'Нидерланды', zones: [{ id: 'Europe/Amsterdam', city: 'Амстердам' }] },
+      { code: 'CH', name: 'Швейцария', zones: [{ id: 'Europe/Zurich', city: 'Цюрих' }] },
+      { code: 'SE', name: 'Швеция', zones: [{ id: 'Europe/Stockholm', city: 'Стокгольм' }] },
+      { code: 'FI', name: 'Финляндия', zones: [{ id: 'Europe/Helsinki', city: 'Хельсинки' }] },
+      { code: 'PL', name: 'Польша', zones: [{ id: 'Europe/Warsaw', city: 'Варшава' }] },
+      { code: 'CZ', name: 'Чехия', zones: [{ id: 'Europe/Prague', city: 'Прага' }] },
+      { code: 'AT', name: 'Австрия', zones: [{ id: 'Europe/Vienna', city: 'Вена' }] },
+      { code: 'GR', name: 'Греция', zones: [{ id: 'Europe/Athens', city: 'Афины' }] },
+      { code: 'HU', name: 'Венгрия', zones: [{ id: 'Europe/Budapest', city: 'Будапешт' }] },
+      { code: 'IL', name: 'Израиль', zones: [{ id: 'Asia/Jerusalem', city: 'Иерусалим' }] },
+      { code: 'IN', name: 'Индия', zones: [{ id: 'Asia/Kolkata', city: 'Дели' }] },
+      { code: 'VN', name: 'Вьетнам', zones: [{ id: 'Asia/Ho_Chi_Minh', city: 'Хошимин' }] },
+      { code: 'ID', name: 'Индонезия', zones: [{ id: 'Asia/Jakarta', city: 'Джакарта' }] },
+      { code: 'MY', name: 'Малайзия', zones: [{ id: 'Asia/Kuala_Lumpur', city: 'Куала-Лумпур' }] },
+      { code: 'SG', name: 'Сингапур', zones: [{ id: 'Asia/Singapore', city: 'Сингапур' }] },
+      { code: 'JP', name: 'Япония', zones: [{ id: 'Asia/Tokyo', city: 'Токио' }] },
+      { code: 'KR', name: 'Южная Корея', zones: [{ id: 'Asia/Seoul', city: 'Сеул' }] },
+      { code: 'PH', name: 'Филиппины', zones: [{ id: 'Asia/Manila', city: 'Манила' }] },
+      { code: 'US', name: 'США', zones: [
+        { id: 'America/New_York', city: 'Нью-Йорк' },
+        { id: 'America/Chicago', city: 'Чикаго' },
+        { id: 'America/Denver', city: 'Денвер' },
+        { id: 'America/Phoenix', city: 'Финикс' },
+        { id: 'America/Los_Angeles', city: 'Лос-Анджелес' },
+        { id: 'America/Anchorage', city: 'Анкоридж' },
+        { id: 'Pacific/Honolulu', city: 'Гонолулу' },
+      ] },
+      { code: 'CA', name: 'Канада', zones: [
+        { id: 'America/Toronto', city: 'Торонто' },
+        { id: 'America/Winnipeg', city: 'Виннипег' },
+        { id: 'America/Edmonton', city: 'Эдмонтон' },
+        { id: 'America/Vancouver', city: 'Ванкувер' },
+        { id: 'America/Halifax', city: 'Галифакс' },
+        { id: 'America/St_Johns', city: 'Сент-Джонс' },
+      ] },
+      { code: 'MX', name: 'Мексика', zones: [
+        { id: 'America/Mexico_City', city: 'Мехико' },
+        { id: 'America/Cancun', city: 'Канкун' },
+      ] },
+      { code: 'BR', name: 'Бразилия', zones: [
+        { id: 'America/Sao_Paulo', city: 'Сан-Паулу' },
+        { id: 'America/Manaus', city: 'Манаус' },
+        { id: 'America/Rio_Branco', city: 'Риу-Бранку' },
+      ] },
+      { code: 'AR', name: 'Аргентина', zones: [{ id: 'America/Argentina/Buenos_Aires', city: 'Буэнос-Айрес' }] },
+      { code: 'CL', name: 'Чили', zones: [{ id: 'America/Santiago', city: 'Сантьяго' }] },
+      { code: 'AU', name: 'Австралия', zones: [
+        { id: 'Australia/Sydney', city: 'Сидней' },
+        { id: 'Australia/Melbourne', city: 'Мельбурн' },
+        { id: 'Australia/Brisbane', city: 'Брисбен' },
+        { id: 'Australia/Perth', city: 'Перт' },
+      ] },
+      { code: 'NZ', name: 'Новая Зеландия', zones: [{ id: 'Pacific/Auckland', city: 'Окленд' }] },
+      { code: 'ZA', name: 'ЮАР', zones: [{ id: 'Africa/Johannesburg', city: 'Йоханнесбург' }] },
+      { code: 'EG', name: 'Египет', zones: [{ id: 'Africa/Cairo', city: 'Каир' }] },
+      { code: 'MA', name: 'Марокко', zones: [{ id: 'Africa/Casablanca', city: 'Касабланка' }] },
+    ];
+    const TIMEZONE_IDS = COUNTRIES.flatMap(country => country.zones.map(zone => zone.id));
+    // City names for the picker. Russian comes from COUNTRIES above; English,
+    // Chinese and Japanese are complete, while the other languages inherit
+    // English and override only the names that differ.
+    const CITY_NAMES = {
+      en: {
+        'Europe/Moscow': 'Moscow', 'Europe/Kaliningrad': 'Kaliningrad', 'Europe/Samara': 'Samara',
+        'Asia/Yekaterinburg': 'Yekaterinburg', 'Asia/Omsk': 'Omsk', 'Asia/Novosibirsk': 'Novosibirsk',
+        'Asia/Irkutsk': 'Irkutsk', 'Asia/Yakutsk': 'Yakutsk', 'Asia/Vladivostok': 'Vladivostok',
+        'Asia/Magadan': 'Magadan', 'Asia/Kamchatka': 'Petropavlovsk-Kamchatsky',
+        'Europe/Minsk': 'Minsk', 'Asia/Almaty': 'Almaty', 'Asia/Shanghai': 'Beijing',
+        'Europe/Istanbul': 'Istanbul', 'Asia/Dubai': 'Dubai', 'Asia/Bangkok': 'Bangkok',
+        'Asia/Yerevan': 'Yerevan', 'Asia/Tbilisi': 'Tbilisi', 'Asia/Baku': 'Baku',
+        'Asia/Tashkent': 'Tashkent', 'Asia/Bishkek': 'Bishkek', 'Europe/Belgrade': 'Belgrade',
+        'Europe/Podgorica': 'Podgorica', 'Asia/Nicosia': 'Nicosia', 'Europe/Berlin': 'Berlin',
+        'Europe/Paris': 'Paris', 'Europe/London': 'London', 'Europe/Rome': 'Rome',
+        'Europe/Madrid': 'Madrid', 'Europe/Lisbon': 'Lisbon', 'Europe/Amsterdam': 'Amsterdam',
+        'Europe/Zurich': 'Zurich', 'Europe/Stockholm': 'Stockholm', 'Europe/Helsinki': 'Helsinki',
+        'Europe/Warsaw': 'Warsaw', 'Europe/Prague': 'Prague', 'Europe/Vienna': 'Vienna',
+        'Europe/Athens': 'Athens', 'Europe/Budapest': 'Budapest', 'Asia/Jerusalem': 'Jerusalem',
+        'Asia/Kolkata': 'Delhi', 'Asia/Ho_Chi_Minh': 'Ho Chi Minh City', 'Asia/Jakarta': 'Jakarta',
+        'Asia/Kuala_Lumpur': 'Kuala Lumpur', 'Asia/Singapore': 'Singapore', 'Asia/Tokyo': 'Tokyo',
+        'Asia/Seoul': 'Seoul', 'Asia/Manila': 'Manila', 'America/New_York': 'New York',
+        'America/Chicago': 'Chicago', 'America/Denver': 'Denver', 'America/Phoenix': 'Phoenix',
+        'America/Los_Angeles': 'Los Angeles', 'America/Anchorage': 'Anchorage', 'Pacific/Honolulu': 'Honolulu',
+        'America/Toronto': 'Toronto', 'America/Winnipeg': 'Winnipeg', 'America/Edmonton': 'Edmonton',
+        'America/Vancouver': 'Vancouver', 'America/Halifax': 'Halifax', 'America/St_Johns': "St. John's",
+        'America/Mexico_City': 'Mexico City', 'America/Cancun': 'Cancun', 'America/Sao_Paulo': 'São Paulo',
+        'America/Manaus': 'Manaus', 'America/Rio_Branco': 'Rio Branco',
+        'America/Argentina/Buenos_Aires': 'Buenos Aires', 'America/Santiago': 'Santiago',
+        'Australia/Sydney': 'Sydney', 'Australia/Melbourne': 'Melbourne', 'Australia/Brisbane': 'Brisbane',
+        'Australia/Perth': 'Perth', 'Pacific/Auckland': 'Auckland', 'Africa/Johannesburg': 'Johannesburg',
+        'Africa/Cairo': 'Cairo', 'Africa/Casablanca': 'Casablanca',
+      },
+      zh: {
+        'Europe/Moscow': '莫斯科', 'Europe/Kaliningrad': '加里宁格勒', 'Europe/Samara': '萨马拉',
+        'Asia/Yekaterinburg': '叶卡捷琳堡', 'Asia/Omsk': '鄂木斯克', 'Asia/Novosibirsk': '新西伯利亚',
+        'Asia/Irkutsk': '伊尔库茨克', 'Asia/Yakutsk': '雅库茨克', 'Asia/Vladivostok': '符拉迪沃斯托克',
+        'Asia/Magadan': '马加丹', 'Asia/Kamchatka': '堪察加彼得罗巴甫洛夫斯克',
+        'Europe/Minsk': '明斯克', 'Asia/Almaty': '阿拉木图', 'Asia/Shanghai': '北京',
+        'Europe/Istanbul': '伊斯坦布尔', 'Asia/Dubai': '迪拜', 'Asia/Bangkok': '曼谷',
+        'Asia/Yerevan': '埃里温', 'Asia/Tbilisi': '第比利斯', 'Asia/Baku': '巴库',
+        'Asia/Tashkent': '塔什干', 'Asia/Bishkek': '比什凯克', 'Europe/Belgrade': '贝尔格莱德',
+        'Europe/Podgorica': '波德戈里察', 'Asia/Nicosia': '尼科西亚', 'Europe/Berlin': '柏林',
+        'Europe/Paris': '巴黎', 'Europe/London': '伦敦', 'Europe/Rome': '罗马',
+        'Europe/Madrid': '马德里', 'Europe/Lisbon': '里斯本', 'Europe/Amsterdam': '阿姆斯特丹',
+        'Europe/Zurich': '苏黎世', 'Europe/Stockholm': '斯德哥尔摩', 'Europe/Helsinki': '赫尔辛基',
+        'Europe/Warsaw': '华沙', 'Europe/Prague': '布拉格', 'Europe/Vienna': '维也纳',
+        'Europe/Athens': '雅典', 'Europe/Budapest': '布达佩斯', 'Asia/Jerusalem': '耶路撒冷',
+        'Asia/Kolkata': '德里', 'Asia/Ho_Chi_Minh': '胡志明市', 'Asia/Jakarta': '雅加达',
+        'Asia/Kuala_Lumpur': '吉隆坡', 'Asia/Singapore': '新加坡', 'Asia/Tokyo': '东京',
+        'Asia/Seoul': '首尔', 'Asia/Manila': '马尼拉', 'America/New_York': '纽约',
+        'America/Chicago': '芝加哥', 'America/Denver': '丹佛', 'America/Phoenix': '菲尼克斯',
+        'America/Los_Angeles': '洛杉矶', 'America/Anchorage': '安克雷奇', 'Pacific/Honolulu': '檀香山',
+        'America/Toronto': '多伦多', 'America/Winnipeg': '温尼伯', 'America/Edmonton': '埃德蒙顿',
+        'America/Vancouver': '温哥华', 'America/Halifax': '哈利法克斯', 'America/St_Johns': '圣约翰斯',
+        'America/Mexico_City': '墨西哥城', 'America/Cancun': '坎昆', 'America/Sao_Paulo': '圣保罗',
+        'America/Manaus': '马瑙斯', 'America/Rio_Branco': '里约布兰科',
+        'America/Argentina/Buenos_Aires': '布宜诺斯艾利斯', 'America/Santiago': '圣地亚哥',
+        'Australia/Sydney': '悉尼', 'Australia/Melbourne': '墨尔本', 'Australia/Brisbane': '布里斯班',
+        'Australia/Perth': '珀斯', 'Pacific/Auckland': '奥克兰', 'Africa/Johannesburg': '约翰内斯堡',
+        'Africa/Cairo': '开罗', 'Africa/Casablanca': '卡萨布兰卡',
+      },
+      ja: {
+        'Europe/Moscow': 'モスクワ', 'Europe/Kaliningrad': 'カリーニングラード', 'Europe/Samara': 'サマーラ',
+        'Asia/Yekaterinburg': 'エカテリンブルク', 'Asia/Omsk': 'オムスク', 'Asia/Novosibirsk': 'ノヴォシビルスク',
+        'Asia/Irkutsk': 'イルクーツク', 'Asia/Yakutsk': 'ヤクーツク', 'Asia/Vladivostok': 'ウラジオストク',
+        'Asia/Magadan': 'マガダン', 'Asia/Kamchatka': 'ペトロパブロフスク・カムチャツキー',
+        'Europe/Minsk': 'ミンスク', 'Asia/Almaty': 'アルマトイ', 'Asia/Shanghai': '北京',
+        'Europe/Istanbul': 'イスタンブール', 'Asia/Dubai': 'ドバイ', 'Asia/Bangkok': 'バンコク',
+        'Asia/Yerevan': 'エレバン', 'Asia/Tbilisi': 'トビリシ', 'Asia/Baku': 'バクー',
+        'Asia/Tashkent': 'タシケント', 'Asia/Bishkek': 'ビシュケク', 'Europe/Belgrade': 'ベオグラード',
+        'Europe/Podgorica': 'ポドゴリツァ', 'Asia/Nicosia': 'ニコシア', 'Europe/Berlin': 'ベルリン',
+        'Europe/Paris': 'パリ', 'Europe/London': 'ロンドン', 'Europe/Rome': 'ローマ',
+        'Europe/Madrid': 'マドリード', 'Europe/Lisbon': 'リスボン', 'Europe/Amsterdam': 'アムステルダム',
+        'Europe/Zurich': 'チューリッヒ', 'Europe/Stockholm': 'ストックホルム', 'Europe/Helsinki': 'ヘルシンキ',
+        'Europe/Warsaw': 'ワルシャワ', 'Europe/Prague': 'プラハ', 'Europe/Vienna': 'ウィーン',
+        'Europe/Athens': 'アテネ', 'Europe/Budapest': 'ブダペスト', 'Asia/Jerusalem': 'エルサレム',
+        'Asia/Kolkata': 'デリー', 'Asia/Ho_Chi_Minh': 'ホーチミン', 'Asia/Jakarta': 'ジャカルタ',
+        'Asia/Kuala_Lumpur': 'クアラルンプール', 'Asia/Singapore': 'シンガポール', 'Asia/Tokyo': '東京',
+        'Asia/Seoul': 'ソウル', 'Asia/Manila': 'マニラ', 'America/New_York': 'ニューヨーク',
+        'America/Chicago': 'シカゴ', 'America/Denver': 'デンバー', 'America/Phoenix': 'フェニックス',
+        'America/Los_Angeles': 'ロサンゼルス', 'America/Anchorage': 'アンカレッジ', 'Pacific/Honolulu': 'ホノルル',
+        'America/Toronto': 'トロント', 'America/Winnipeg': 'ウィニペグ', 'America/Edmonton': 'エドモントン',
+        'America/Vancouver': 'バンクーバー', 'America/Halifax': 'ハリファックス', 'America/St_Johns': 'セントジョンズ',
+        'America/Mexico_City': 'メキシコシティ', 'America/Cancun': 'カンクン', 'America/Sao_Paulo': 'サンパウロ',
+        'America/Manaus': 'マナウス', 'America/Rio_Branco': 'リオブランコ',
+        'America/Argentina/Buenos_Aires': 'ブエノスアイレス', 'America/Santiago': 'サンティアゴ',
+        'Australia/Sydney': 'シドニー', 'Australia/Melbourne': 'メルボルン', 'Australia/Brisbane': 'ブリスベン',
+        'Australia/Perth': 'パース', 'Pacific/Auckland': 'オークランド', 'Africa/Johannesburg': 'ヨハネスブルグ',
+        'Africa/Cairo': 'カイロ', 'Africa/Casablanca': 'カサブランカ',
+      },
+      es: {
+        'Europe/Moscow': 'Moscú', 'Asia/Yekaterinburg': 'Ekaterimburgo', 'Asia/Magadan': 'Magadán',
+        'Asia/Kamchatka': 'Petropávlovsk-Kamchatski', 'Asia/Almaty': 'Almatý', 'Asia/Shanghai': 'Pekín',
+        'Europe/Istanbul': 'Estambul', 'Asia/Dubai': 'Dubái', 'Asia/Yerevan': 'Ereván',
+        'Asia/Tbilisi': 'Tiflis', 'Asia/Baku': 'Bakú', 'Asia/Tashkent': 'Taskent',
+        'Asia/Bishkek': 'Biskek', 'Europe/Belgrade': 'Belgrado', 'Europe/Berlin': 'Berlín',
+        'Europe/Paris': 'París', 'Europe/London': 'Londres', 'Europe/Rome': 'Roma',
+        'Europe/Lisbon': 'Lisboa', 'Europe/Amsterdam': 'Ámsterdam', 'Europe/Zurich': 'Zúrich',
+        'Europe/Stockholm': 'Estocolmo', 'Europe/Warsaw': 'Varsovia', 'Europe/Prague': 'Praga',
+        'Europe/Vienna': 'Viena', 'Europe/Athens': 'Atenas', 'Asia/Jerusalem': 'Jerusalén',
+        'Asia/Ho_Chi_Minh': 'Ciudad Ho Chi Minh', 'Asia/Jakarta': 'Yakarta', 'Asia/Singapore': 'Singapur',
+        'Asia/Tokyo': 'Tokio', 'Asia/Seoul': 'Seúl', 'America/New_York': 'Nueva York',
+        'America/Phoenix': 'Fénix', 'America/Los_Angeles': 'Los Ángeles', 'Pacific/Honolulu': 'Honolulú',
+        'America/St_Johns': 'San Juan de Terranova', 'America/Mexico_City': 'Ciudad de México',
+        'America/Cancun': 'Cancún', 'America/Manaus': 'Manaos', 'America/Rio_Branco': 'Río Branco',
+        'Australia/Sydney': 'Sídney', 'Africa/Johannesburg': 'Johannesburgo', 'Africa/Cairo': 'El Cairo',
+      },
+      fr: {
+        'Europe/Moscow': 'Moscou', 'Asia/Yekaterinburg': 'Iekaterinbourg', 'Asia/Novosibirsk': 'Novossibirsk',
+        'Asia/Irkutsk': 'Irkoutsk', 'Asia/Yakutsk': 'Iakoutsk', 'Asia/Kamchatka': 'Petropavlovsk-Kamtchatski',
+        'Asia/Shanghai': 'Pékin', 'Asia/Dubai': 'Dubaï', 'Asia/Yerevan': 'Erevan',
+        'Asia/Tbilisi': 'Tbilissi', 'Asia/Baku': 'Bakou', 'Asia/Tashkent': 'Tachkent',
+        'Asia/Bishkek': 'Bichkek', 'Asia/Nicosia': 'Nicosie', 'Europe/London': 'Londres',
+        'Europe/Lisbon': 'Lisbonne', 'Europe/Warsaw': 'Varsovie', 'Europe/Vienna': 'Vienne',
+        'Europe/Athens': 'Athènes', 'Asia/Jerusalem': 'Jérusalem', 'Asia/Ho_Chi_Minh': 'Hô Chi Minh-Ville',
+        'Asia/Singapore': 'Singapour', 'Asia/Seoul': 'Séoul', 'Asia/Manila': 'Manille',
+        'America/St_Johns': 'Saint-Jean de Terre-Neuve', 'America/Mexico_City': 'Mexico',
+        'America/Cancun': 'Cancún', 'Africa/Cairo': 'Le Caire',
+      },
+      de: {
+        'Europe/Moscow': 'Moskau', 'Asia/Yekaterinburg': 'Jekaterinburg', 'Asia/Novosibirsk': 'Nowosibirsk',
+        'Asia/Yakutsk': 'Jakutsk', 'Asia/Vladivostok': 'Wladiwostok', 'Asia/Kamchatka': 'Petropawlowsk-Kamtschatski',
+        'Asia/Shanghai': 'Peking', 'Asia/Yerevan': 'Jerewan', 'Asia/Tbilisi': 'Tiflis',
+        'Asia/Tashkent': 'Taschkent', 'Asia/Bishkek': 'Bischkek', 'Europe/Belgrade': 'Belgrad',
+        'Asia/Nicosia': 'Nikosia', 'Europe/Rome': 'Rom', 'Europe/Lisbon': 'Lissabon',
+        'Europe/Zurich': 'Zürich', 'Europe/Warsaw': 'Warschau', 'Europe/Prague': 'Prag',
+        'Europe/Vienna': 'Wien', 'Europe/Athens': 'Athen', 'Asia/Ho_Chi_Minh': 'Ho-Chi-Minh-Stadt',
+        'Asia/Singapore': 'Singapur', 'Asia/Tokyo': 'Tokio', 'America/St_Johns': 'St. John’s',
+        'America/Mexico_City': 'Mexiko-Stadt', 'America/Cancun': 'Cancún', 'Africa/Cairo': 'Kairo',
+      },
+      pt: {
+        'Europe/Moscow': 'Moscou', 'Europe/Kaliningrad': 'Kaliningrado', 'Asia/Yekaterinburg': 'Ecaterimburgo',
+        'Asia/Kamchatka': 'Petropavlovsk-Kamchatski', 'Asia/Shanghai': 'Pequim', 'Europe/Istanbul': 'Istambul',
+        'Asia/Bangkok': 'Bangcoc', 'Asia/Tashkent': 'Tasquente', 'Asia/Bishkek': 'Bisqueque',
+        'Europe/Belgrade': 'Belgrado', 'Asia/Nicosia': 'Nicósia', 'Europe/Berlin': 'Berlim',
+        'Europe/London': 'Londres', 'Europe/Amsterdam': 'Amsterdã', 'Europe/Zurich': 'Zurique',
+        'Europe/Stockholm': 'Estocolmo', 'Europe/Helsinki': 'Helsinque', 'Europe/Warsaw': 'Varsóvia',
+        'Europe/Prague': 'Praga', 'Europe/Vienna': 'Viena', 'Europe/Athens': 'Atenas',
+        'Europe/Budapest': 'Budapeste', 'Asia/Jerusalem': 'Jerusalém', 'Asia/Kolkata': 'Délhi',
+        'Asia/Ho_Chi_Minh': 'Cidade de Ho Chi Minh', 'Asia/Jakarta': 'Jacarta', 'Asia/Singapore': 'Singapura',
+        'Asia/Tokyo': 'Tóquio', 'Asia/Seoul': 'Seul', 'America/New_York': 'Nova York',
+        'America/Mexico_City': 'Cidade do México', 'America/Cancun': 'Cancún',
+        'Africa/Johannesburg': 'Joanesburgo', 'Africa/Cairo': 'Cairo',
+      },
+    };
+
+    // DeepSeek API peak hours are fixed to Beijing time (UTC+8, no daylight
+    // saving): Mon-Fri 09:00-12:00 and 14:00-18:00, except Chinese public
+    // holidays. Everything else is off-peak at half the token price.
+    // Official pricing: https://api-docs.deepseek.com/quick_start/pricing/
+    // Holiday days off come from the State Council notices for 2026 and 2027.
+    // Adjusted weekend workdays stay weekends for this schedule.
+    // ВАЖНО: эти правила и праздники обновляются вручную, плагин не скачивает
+    // их сам и не напоминает об обновлении. Данные проверены 29.12.2026 на
+    // официальных страницах DeepSeek и gov.cn. Источники, что именно менять и
+    // как проверять — в AGENTS.md рядом с этим файлом.
+    const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
+    const PEAK_WINDOWS = [[9 * 60, 12 * 60], [14 * 60, 18 * 60]];
+    const CHINA_HOLIDAYS = new Set((
+      // 2026: Jan 1-3, Feb 15-23, Apr 4-6, May 1-5, Jun 19-21, Sep 25-27, Oct 1-7.
+      '2026-01-01 2026-01-02 2026-01-03 ' +
+      '2026-02-15 2026-02-16 2026-02-17 2026-02-18 2026-02-19 2026-02-20 2026-02-21 2026-02-22 2026-02-23 ' +
+      '2026-04-04 2026-04-05 2026-04-06 ' +
+      '2026-05-01 2026-05-02 2026-05-03 2026-05-04 2026-05-05 ' +
+      '2026-06-19 2026-06-20 2026-06-21 ' +
+      '2026-09-25 2026-09-26 2026-09-27 ' +
+      '2026-10-01 2026-10-02 2026-10-03 2026-10-04 2026-10-05 2026-10-06 2026-10-07 ' +
+      // 2027: Jan 1-3, Feb 5-13, Apr 3-5, May 1-5, Jun 9, Sep 15, Oct 1-7.
+      '2027-01-01 2027-01-02 2027-01-03 ' +
+      '2027-02-05 2027-02-06 2027-02-07 2027-02-08 2027-02-09 2027-02-10 2027-02-11 2027-02-12 2027-02-13 ' +
+      '2027-04-03 2027-04-04 2027-04-05 ' +
+      '2027-05-01 2027-05-02 2027-05-03 2027-05-04 2027-05-05 ' +
+      '2027-06-09 2027-09-15 ' +
+      '2027-10-01 2027-10-02 2027-10-03 2027-10-04 2027-10-05 2027-10-06 2027-10-07'
+    ).split(' '));
 
     const MESSAGES = {
       ru: {
@@ -192,6 +462,103 @@ window.__ModuleLoader__.load({
       },
     };
 
+    // Peak/off-peak wording and city names for the time-zone picker. Kept
+    // beside the base dictionary so every supported interface language gets
+    // the same set of labels; unsupported languages keep the English fallback.
+    const TARIFF_MESSAGES = {
+      ru: {
+        country: 'Страна', city: 'Город',
+        lowNow: 'Низкий тариф · ещё {time}',
+        highNow: 'Высокий тариф · низкий через {time}',
+        unitDay: 'д', unitHour: 'ч', unitMinute: 'мин', unitSecond: 'с',
+        peakSchedule: 'Высокий тариф по этому поясу:',
+        lowSchedule: 'Остальное время — низкий тариф, включая выходные и праздники Китая',
+        allDayLow: 'низкий тариф весь день', today: 'Сегодня', tomorrow: 'Завтра',
+        tariffNote: 'В низкий тариф общение с DeepSeek вдвое дешевле. Праздники Китая учтены на 2026–2027 годы.',
+        tariffHint: 'Цены DeepSeek API: высокий тариф по будням Китая 09:00–12:00 и 14:00–18:00, кроме праздников; в остальное время тариф вдвое ниже.',
+      },
+      en: {
+        country: 'Country', city: 'City',
+        lowNow: 'Off-peak · ends in {time}',
+        highNow: 'Peak · off-peak in {time}',
+        unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        peakSchedule: 'Peak hours in this time zone:',
+        lowSchedule: 'All other times are off-peak, including weekends and Chinese public holidays',
+        allDayLow: 'off-peak all day', today: 'Today', tomorrow: 'Tomorrow',
+        tariffNote: 'Off-peak DeepSeek API usage costs half as much. Chinese public holidays are included for 2026–2027.',
+        tariffHint: 'DeepSeek API pricing: peak on Chinese weekdays 09:00–12:00 and 14:00–18:00, excluding public holidays; off-peak is half price.',
+      },
+      zh: {
+        country: '国家', city: '城市',
+        lowNow: '空闲时段 · 还剩 {time}',
+        highNow: '高峰时段 · {time} 后转为空闲',
+        unitDay: '天', unitHour: '小时', unitMinute: '分', unitSecond: '秒',
+        peakSchedule: '该时区的高峰时段：',
+        lowSchedule: '其余时间为空闲时段，包括周末和中国的法定节假日',
+        allDayLow: '全天空闲', today: '今天', tomorrow: '明天',
+        tariffNote: '空闲时段 DeepSeek API 价格为高峰的一半。已计入 2026–2027 年中国法定节假日。',
+        tariffHint: 'DeepSeek API 价格：中国工作日 09:00–12:00、14:00–18:00 为高峰（法定节假日除外），其余时间空闲价减半。',
+      },
+      es: {
+        country: 'País', city: 'Ciudad',
+        lowNow: 'Tarifa baja · quedan {time}',
+        highNow: 'Tarifa alta · tarifa baja en {time}',
+        unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        peakSchedule: 'Horario de tarifa alta en esta zona:',
+        lowSchedule: 'El resto del tiempo es tarifa baja, incluidos fines de semana y festivos chinos',
+        allDayLow: 'tarifa baja todo el día', today: 'Hoy', tomorrow: 'Mañana',
+        tariffNote: 'En tarifa baja, la API de DeepSeek cuesta la mitad. Festivos chinos incluidos para 2026–2027.',
+        tariffHint: 'Precios de la API de DeepSeek: tarifa alta los días laborables en China de 09:00 a 12:00 y de 14:00 a 18:00, salvo festivos; el resto cuesta la mitad.',
+      },
+      fr: {
+        country: 'Pays', city: 'Ville',
+        lowNow: 'Tarif réduit · encore {time}',
+        highNow: 'Tarif normal · tarif réduit dans {time}',
+        unitDay: 'j', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        peakSchedule: 'Heures de tarif normal dans ce fuseau :',
+        lowSchedule: 'Tout le reste est en tarif réduit, y compris les week-ends et jours fériés chinois',
+        allDayLow: 'tarif réduit toute la journée', today: 'Aujourd’hui', tomorrow: 'Demain',
+        tariffNote: 'En tarif réduit, l’API DeepSeek coûte deux fois moins cher. Jours fériés chinois pris en compte pour 2026–2027.',
+        tariffHint: 'Prix de l’API DeepSeek : tarif normal les jours ouvrés en Chine de 09:00 à 12:00 et de 14:00 à 18:00, hors jours fériés ; tarif réduit de moitié le reste du temps.',
+      },
+      de: {
+        country: 'Land', city: 'Stadt',
+        lowNow: 'Nebentarif · noch {time}',
+        highNow: 'Spitzentarif · Nebentarif in {time}',
+        unitDay: 'T', unitHour: 'Std', unitMinute: 'Min', unitSecond: 'S',
+        peakSchedule: 'Spitzentarif in dieser Zeitzone:',
+        lowSchedule: 'Alle übrigen Zeiten haben Nebentarif, auch Wochenenden und chinesische Feiertage',
+        allDayLow: 'ganztägig Nebentarif', today: 'Heute', tomorrow: 'Morgen',
+        tariffNote: 'Im Nebentarif kostet die DeepSeek-API halb so viel. Chinesische Feiertage sind für 2026–2027 berücksichtigt.',
+        tariffHint: 'DeepSeek-API-Preise: Spitzentarif an chinesischen Werktagen 09:00–12:00 und 14:00–18:00, Feiertage ausgenommen; sonst halber Preis.',
+      },
+      ja: {
+        country: '国', city: '都市',
+        lowNow: 'オフピーク · 残り {time}',
+        highNow: 'ピーク · あと {time} でオフピーク',
+        unitDay: '日', unitHour: '時間', unitMinute: '分', unitSecond: '秒',
+        peakSchedule: 'このタイムゾーンのピーク時間：',
+        lowSchedule: 'それ以外はオフピーク（週末と中国の祝日を含む）',
+        allDayLow: '終日オフピーク', today: '今日', tomorrow: '明日',
+        tariffNote: 'オフピークの DeepSeek API は半額です。2026〜2027年の中国の祝日を反映しています。',
+        tariffHint: 'DeepSeek API の料金：中国の平日 09:00–12:00、14:00–18:00 がピーク（祝日を除く）、それ以外は半額です。',
+      },
+      pt: {
+        country: 'País', city: 'Cidade',
+        lowNow: 'Tarifa baixa · faltam {time}',
+        highNow: 'Tarifa alta · tarifa baixa em {time}',
+        unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        peakSchedule: 'Horário de tarifa alta neste fuso:',
+        lowSchedule: 'Todo o resto do tempo é tarifa baixa, incluindo fins de semana e feriados chineses',
+        allDayLow: 'tarifa baixa o dia todo', today: 'Hoje', tomorrow: 'Amanhã',
+        tariffNote: 'Na tarifa baixa, a API da DeepSeek custa metade. Feriados chineses considerados para 2026–2027.',
+        tariffHint: 'Preços da API DeepSeek: tarifa alta nos dias úteis chineses, 09:00–12:00 e 14:00–18:00, exceto feriados; no resto do tempo, metade do preço.',
+      },
+    };
+    for (const [locale, extra] of Object.entries(TARIFF_MESSAGES)) {
+      if (MESSAGES[locale]) Object.assign(MESSAGES[locale], extra);
+    }
+
     // Preferences contain only display choices. Unknown or damaged values fall
     // back to safe defaults, so a bad stored value cannot break the footer.
     function normalizeSettings(raw) {
@@ -199,13 +566,195 @@ window.__ModuleLoader__.load({
       return {
         intervalSeconds: INTERVAL_OPTIONS.includes(interval) ? interval : DEFAULT_SETTINGS.intervalSeconds,
         showBonus: typeof raw?.showBonus === 'boolean' ? raw.showBonus : DEFAULT_SETTINGS.showBonus,
+        timezone: TIMEZONE_IDS.includes(raw?.timezone) ? raw.timezone : DEFAULT_SETTINGS.timezone,
       };
     }
 
-    function clockTime(timestamp) {
-      const date = new Date(timestamp);
-      return [date.getHours(), date.getMinutes(), date.getSeconds()]
-        .map(number => String(number).padStart(2, '0')).join(':');
+    const zoneFormatters = new Map();
+    function zoneParts(zone, timestamp) {
+      let formatter = zoneFormatters.get(zone);
+      if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', {
+          timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+        });
+        zoneFormatters.set(zone, formatter);
+      }
+      const parts = {};
+      for (const part of formatter.formatToParts(new Date(timestamp))) {
+        if (part.type !== 'literal') parts[part.type] = part.value;
+      }
+      return {
+        year: Number(parts.year), month: Number(parts.month), day: Number(parts.day),
+        hour: Number(parts.hour), minute: Number(parts.minute), second: Number(parts.second),
+      };
+    }
+
+    // Offset of an IANA zone at a concrete instant, in minutes east of UTC.
+    // Using the real clock instant keeps zones with daylight saving correct.
+    function zoneOffsetMinutes(zone, timestamp) {
+      const parts = zoneParts(zone, timestamp);
+      const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+      return Math.round((asUtc - Math.floor(timestamp / 1000) * 1000) / 60000);
+    }
+
+    function utcOffsetLabel(offsetMinutes) {
+      const sign = offsetMinutes >= 0 ? '+' : '−';
+      const abs = Math.abs(offsetMinutes);
+      const hours = Math.floor(abs / 60);
+      const minutes = abs % 60;
+      return 'UTC' + sign + hours + (minutes ? ':' + String(minutes).padStart(2, '0') : '');
+    }
+
+    function clockTime(timestamp, timezone) {
+      try {
+        const parts = zoneParts(timezone || DEFAULT_SETTINGS.timezone, timestamp);
+        return [parts.hour, parts.minute, parts.second]
+          .map(number => String(number).padStart(2, '0')).join(':');
+      } catch (_error) {
+        const date = new Date(timestamp);
+        return [date.getHours(), date.getMinutes(), date.getSeconds()]
+          .map(number => String(number).padStart(2, '0')).join(':');
+      }
+    }
+
+    function pad2(number) {
+      return String(number).padStart(2, '0');
+    }
+
+    function beijingParts(timestamp) {
+      const date = new Date(timestamp + BEIJING_OFFSET_MS);
+      return {
+        year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate(),
+        weekday: date.getUTCDay(), minutes: date.getUTCHours() * 60 + date.getUTCMinutes(),
+      };
+    }
+
+    // Peak intervals of one Beijing calendar day as real UTC instants.
+    function peakIntervals(year, month, day) {
+      const key = year + '-' + pad2(month + 1) + '-' + pad2(day);
+      const weekday = new Date(Date.UTC(year, month, day)).getUTCDay();
+      if (weekday === 0 || weekday === 6 || CHINA_HOLIDAYS.has(key)) return [];
+      const midnightUtc = Date.UTC(year, month, day);
+      return PEAK_WINDOWS.map(([start, end]) => ({
+        start: midnightUtc + start * 60000 - BEIJING_OFFSET_MS,
+        end: midnightUtc + end * 60000 - BEIJING_OFFSET_MS,
+      }));
+    }
+
+    // Whether the API is expensive right now and the instant of the next
+    // switch. While off-peak that is the next peak start (the end of the low
+    // season); while peak it is the end of the current peak window.
+    function tariffState(timestamp) {
+      const here = beijingParts(timestamp);
+      const today = peakIntervals(here.year, here.month, here.day);
+      for (const interval of today) {
+        if (timestamp >= interval.start && timestamp < interval.end) return { low: false, nextChange: interval.end };
+        if (timestamp < interval.start) return { low: true, nextChange: interval.start };
+      }
+      for (let offset = 1; offset <= 370; offset++) {
+        const next = new Date(Date.UTC(here.year, here.month, here.day + offset));
+        const intervals = peakIntervals(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate());
+        if (intervals.length) return { low: true, nextChange: intervals[0].start };
+      }
+      return { low: true, nextChange: timestamp + 24 * 60 * 60 * 1000 };
+    }
+
+    function formatRemaining(milliseconds, t) {
+      const total = Math.max(0, Math.ceil(milliseconds / 1000));
+      const days = Math.floor(total / 86400);
+      const hours = Math.floor((total % 86400) / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const seconds = total % 60;
+      const unit = (value, key) => value + ' ' + t(key);
+      if (days > 0) return [unit(days, 'unitDay'), hours > 0 ? unit(hours, 'unitHour') : ''].filter(Boolean).join(' ');
+      if (hours > 0) return [unit(hours, 'unitHour'), minutes > 0 ? unit(minutes, 'unitMinute') : ''].filter(Boolean).join(' ');
+      if (minutes > 0) return unit(minutes, 'unitMinute');
+      return unit(seconds, 'unitSecond');
+    }
+
+    function wallDate(parts) {
+      return parts.year + '-' + pad2(parts.month) + '-' + pad2(parts.day);
+    }
+
+    function wallClock(parts) {
+      return pad2(parts.hour) + ':' + pad2(parts.minute);
+    }
+
+    // Converts real peak intervals into the chosen zone's wall-clock ranges,
+    // splitting a window that crosses local midnight. This stays correct in
+    // zones with daylight saving and on dates around a DST change.
+    function addLocalRange(ranges, zone, start, end) {
+      const from = zoneParts(zone, start);
+      const to = zoneParts(zone, end);
+      const fromKey = wallDate(from);
+      const toKey = wallDate(to);
+      const push = (key, value) => {
+        if (!ranges.has(key)) ranges.set(key, []);
+        ranges.get(key).push(value);
+      };
+      if (fromKey === toKey) {
+        push(fromKey, wallClock(from) + '–' + wallClock(to));
+      } else {
+        push(fromKey, wallClock(from) + '–24:00');
+        if (to.hour !== 0 || to.minute !== 0 || to.second !== 0) push(toKey, '00:00–' + wallClock(to));
+      }
+    }
+
+    // The next seven local calendar days in the selected zone with the peak
+    // (expensive) ranges of each. Days without ranges are off-peak all day.
+    function upcomingPeakSchedule(zone, timestamp) {
+      const localNow = zoneParts(zone, timestamp);
+      const localBase = Date.UTC(localNow.year, localNow.month - 1, localNow.day);
+      const keys = [];
+      for (let index = 0; index < 7; index++) {
+        const day = new Date(localBase + index * 86400000);
+        keys.push(day.getUTCFullYear() + '-' + pad2(day.getUTCMonth() + 1) + '-' + pad2(day.getUTCDate()));
+      }
+      const ranges = new Map();
+      // A Beijing day may land on the previous or next local date; collect a
+      // generous margin around the local week and then keep only its days.
+      for (let offset = -2; offset <= 10; offset++) {
+        const day = new Date(localBase + offset * 86400000);
+        for (const interval of peakIntervals(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())) {
+          addLocalRange(ranges, zone, interval.start, interval.end);
+        }
+      }
+      return keys.map(key => ({ key, ranges: (ranges.get(key) || []).slice().sort() }));
+    }
+
+    function scheduleDayLabel(index, key, t, locale) {
+      if (index === 0) return t('today');
+      if (index === 1) return t('tomorrow');
+      try {
+        const [year, month, day] = key.split('-').map(Number);
+        return new Intl.DateTimeFormat(locale || 'ru', {
+          timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short',
+        }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+      } catch (_error) {
+        return key;
+      }
+    }
+
+    const regionNameFormatters = new Map();
+    function countryName(country, locale) {
+      try {
+        const tag = locale || 'ru';
+        let names = regionNameFormatters.get(tag);
+        if (!names && typeof Intl.DisplayNames === 'function') {
+          names = new Intl.DisplayNames([tag], { type: 'region' });
+          regionNameFormatters.set(tag, names);
+        }
+        return (names && names.of(country.code)) || country.name;
+      } catch (_error) {
+        return country.name;
+      }
+    }
+
+    function cityName(zone, language) {
+      if (language === 'ru') return zone.city;
+      const names = CITY_NAMES[language];
+      return (names && names[zone.id]) || CITY_NAMES.en[zone.id] || zone.city;
     }
 
     function pageHidden() {
@@ -249,6 +798,7 @@ window.__ModuleLoader__.load({
           const [freshBalance, setFreshBalance] = React.useState(undefined);
           const [refreshing, setRefreshing] = React.useState(false);
           const [updatedAt, setUpdatedAt] = React.useState(undefined);
+          const [now, setNow] = React.useState(Date.now());
           const [settingsOpen, setSettingsOpen] = React.useState(false);
           const [settings, setSettings] = React.useState(DEFAULT_SETTINGS);
           const settingsRef = React.useRef(DEFAULT_SETTINGS);
@@ -271,7 +821,6 @@ window.__ModuleLoader__.load({
                 setSettings(loaded);
               }
             } catch (_error) { /* storage is optional; defaults still work */ }
-
             const read = () => {
               if (!alive) return;
               try {
@@ -298,6 +847,7 @@ window.__ModuleLoader__.load({
               if (!alive || pending || pageHidden()) return;
               pending = true;
               lastStarted = Date.now();
+              setNow(lastStarted);
               if (alive) setRefreshing(true);
               Promise.resolve().then(() => {
                 if (!alive) return null;
@@ -325,17 +875,20 @@ window.__ModuleLoader__.load({
 
             const tick = () => {
               if (!alive || pageHidden()) return;
+              setNow(Date.now());
               read();
               const intervalMs = (Number(settingsRef.current.intervalSeconds) || DEFAULT_SETTINGS.intervalSeconds) * 1000;
               if (Date.now() - lastStarted >= Math.max(intervalMs, REFRESH_EVERY_MS)) refresh();
             };
             const onFocus = () => {
               if (!alive || pageHidden()) return;
+              setNow(Date.now());
               read();
               refresh();
             };
             const onVisibility = () => {
               if (!alive || pageHidden()) return;
+              setNow(Date.now());
               read();
               refresh();
             };
@@ -362,6 +915,7 @@ window.__ModuleLoader__.load({
             const next = normalizeSettings({ ...settingsRef.current, ...patch });
             settingsRef.current = next;
             setSettings(next);
+            setNow(Date.now());
             try {
               window.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(next));
             } catch (_error) { /* the chosen value still applies for this page view */ }
@@ -369,15 +923,33 @@ window.__ModuleLoader__.load({
           const requestRefresh = () => {
             if (typeof refreshRef.current === 'function') refreshRef.current();
           };
-
           const signedIn = snapshot?.view?.status === 'credential-stored';
           const balance = freshBalance ?? snapshot?.details?.balance;
           const value = signedIn ? (unreadable ? t('failed') : walletText(balance, t)) : '';
           const bonusValue = signedIn && settings.showBonus && balance?.status === 'ready'
             ? walletsText(balance?.bonusWallets, t) : null;
-          const time = typeof updatedAt === 'number' ? clockTime(updatedAt) : '';
-
+          const time = typeof updatedAt === 'number' ? clockTime(updatedAt, settings.timezone) : '';
+          const tariff = tariffState(now);
+          const tariffText = t(tariff.low ? 'lowNow' : 'highNow', { time: formatRemaining(tariff.nextChange - now, t) });
+          let interfaceLocale = 'ru';
+          try {
+            interfaceLocale = ctx.get('locale')?.getSnapshot?.()?.active || navigator.language || 'ru';
+          } catch (_error) { /* the Russian fallback is only used for date labels */ }
+          const baseLocale = String(interfaceLocale).split('-')[0];
+          const cityLanguage = MESSAGES[interfaceLocale] ? interfaceLocale : (MESSAGES[baseLocale] ? baseLocale : 'en');
+          const currentCountry = COUNTRIES.find(country => country.zones.some(zone => zone.id === settings.timezone)) || COUNTRIES[0];
+          const scheduleRows = settingsOpen
+            ? upcomingPeakSchedule(settings.timezone, now).map((day, index) =>
+              scheduleDayLabel(index, day.key, t, cityLanguage) + ': ' +
+              (day.ranges.length ? day.ranges.join(', ') : t('allDayLow')))
+            : [];
           const buttonReset = { border: 'none', margin: '0', background: 'transparent', color: 'inherit', font: 'inherit', lineHeight: 'inherit' };
+          const selectStyle = {
+            ...buttonReset, border: '1px solid rgba(127,127,127,0.35)', borderRadius: '6px',
+            padding: '2px 4px', cursor: 'pointer', background: 'transparent', fontSize: '12px',
+            minWidth: 0, maxWidth: '145px',
+          };
+
           const gearIcon = h('svg', {
             'aria-hidden': 'true', width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none',
             stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round',
@@ -404,7 +976,7 @@ window.__ModuleLoader__.load({
                 }, value),
                 h('button', {
                   type: 'button', title: t('settings'), 'aria-label': t('settings'), 'aria-expanded': settingsOpen ? 'true' : 'false',
-                  onClick: () => setSettingsOpen(open => !open),
+                  onClick: () => { setNow(Date.now()); setSettingsOpen(open => !open); },
                   style: { ...buttonReset, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', padding: '0', borderRadius: '4px', cursor: 'pointer', opacity: 0.72, background: settingsOpen ? 'rgba(127,127,127,0.18)' : 'transparent', flexShrink: 0 },
                 }, gearIcon)
               ) : null
@@ -416,21 +988,66 @@ window.__ModuleLoader__.load({
               h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, t('bonus')),
               h('span', { style: { flexShrink: 0, fontVariantNumeric: 'tabular-nums' } }, bonusValue)
             ) : null,
+            signedIn && !settingsOpen ? h('div', {
+              'data-deepseek-wallet-tariff': true,
+              'data-tariff': tariff.low ? 'low' : 'peak',
+              title: t('tariffHint'),
+              style: { display: 'flex', alignItems: 'flex-start', gap: '5px', width: '100%', boxSizing: 'border-box', padding: '0 12px 3px', fontSize: '11px', lineHeight: '16px', opacity: 0.82 },
+            },
+              h('span', {
+                'aria-hidden': 'true',
+                style: { width: '6px', height: '6px', marginTop: '5px', borderRadius: '50%', flexShrink: 0, background: tariff.low ? '#3fb950' : '#d29922' },
+              }),
+              h('span', { style: { minWidth: 0 } }, tariffText)
+            ) : null,
             signedIn && time ? h('div', {
               'data-deepseek-wallet-updated': true,
               style: { padding: '0 12px 3px', fontSize: '11px', lineHeight: '16px', opacity: 0.62 },
             }, t('updatedAt', { time })) : null,
             signedIn && settingsOpen ? h('div', {
               'data-deepseek-wallet-settings': true,
-              style: { display: 'flex', flexDirection: 'column', gap: '6px', margin: '0 8px 6px', padding: '8px', borderRadius: '8px', background: 'rgba(127,127,127,0.10)', fontSize: '12px', lineHeight: '18px', whiteSpace: 'normal' },
+              style: {
+                display: 'flex', flexDirection: 'column', gap: '6px', margin: '0 8px 6px', padding: '8px', borderRadius: '8px',
+                background: 'rgba(127,127,127,0.10)', fontSize: '12px', lineHeight: '18px', whiteSpace: 'normal',
+                maxHeight: 'calc(100vh - 180px)', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin',
+              },
             },
               h('div', { style: { fontWeight: '600' } }, t('settings')),
               h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+                h('span', null, t('country')),
+                h('select', {
+                  value: currentCountry.code, 'aria-label': t('country'), 'data-deepseek-wallet-country': true,
+                  onChange: event => {
+                    const nextCountry = COUNTRIES.find(country => country.code === event.target.value);
+                    if (nextCountry) changeSettings({ timezone: nextCountry.zones[0].id });
+                  },
+                  style: selectStyle,
+                }, COUNTRIES.map(country => h('option', { key: country.code, value: country.code }, countryName(country, interfaceLocale))))
+              ),
+              h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+                h('span', null, t('city')),
+                h('select', {
+                  value: settings.timezone, 'aria-label': t('city'), 'data-deepseek-wallet-timezone': true,
+                  onChange: event => changeSettings({ timezone: event.target.value }),
+                  style: selectStyle,
+                }, currentCountry.zones.map(zone => h('option', { key: zone.id, value: zone.id }, cityName(zone, cityLanguage) + ' · ' + utcOffsetLabel(zoneOffsetMinutes(zone.id, now)))))
+              ),
+              h('div', {
+                'data-deepseek-wallet-schedule': true,
+                style: { display: 'flex', flexDirection: 'column', gap: '1px', padding: '6px 7px', borderRadius: '6px', background: 'rgba(127,127,127,0.08)', fontSize: '11px', lineHeight: '16px' },
+              },
+                h('div', { 'data-deepseek-wallet-schedule-now': true, style: { fontWeight: '600' } }, tariffText),
+                h('div', { style: { fontWeight: '600', marginTop: '3px' } }, t('peakSchedule')),
+                ...scheduleRows.map((row, index) => h('div', { key: 'schedule-' + index, 'data-deepseek-wallet-schedule-day': true }, row)),
+                h('div', { style: { opacity: 0.8, marginTop: '2px' } }, t('lowSchedule')),
+                h('div', { style: { opacity: 0.68, fontSize: '10px', lineHeight: '14px' } }, t('tariffNote'))
+              ),
+              h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
                 h('span', null, t('interval')),
                 h('select', {
-                  value: String(settings.intervalSeconds), 'aria-label': t('interval'),
+                  value: String(settings.intervalSeconds), 'aria-label': t('interval'), 'data-deepseek-wallet-interval': true,
                   onChange: event => changeSettings({ intervalSeconds: Number(event.target.value) }),
-                  style: { ...buttonReset, border: '1px solid rgba(127,127,127,0.35)', borderRadius: '6px', padding: '2px 4px', cursor: 'pointer', background: 'transparent', fontSize: '12px' },
+                  style: selectStyle,
                 }, INTERVAL_OPTIONS.map(seconds => h('option', { key: seconds, value: String(seconds) }, t(INTERVAL_KEYS[seconds]))))
               ),
               h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' } },

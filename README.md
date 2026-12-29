@@ -2,7 +2,9 @@
 
 Плагин для DeepSeek Harness: показывает остаток денежного кошелька встроенного аккаунта DeepSeek прямо над строкой **«Выполнен вход в DeepSeek»**. Заглядывать в настройки ради баланса больше не нужно.
 
-Пакет опубликован в npm: [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Исходники и релизы — в [GitHub](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Проверен на DeepSeek Harness Desktop `0.3.0-rc.4` в Windows 11.
+**Авторы и разработчики — Александр (Sudaec) и DeepSeek, ИИ-соавтор и агент DeepSeek Harness.** Саня придумал плагин, ставил задачи и проверял каждую версию в живом окне; DeepSeek вместе с ним писал код, тесты и эту документацию. Это общий проект человека и ИИ, а не работа одного только владельца аккаунта.
+
+Исходники и релизы — в [GitHub](https://github.com/Sudaec/dsh-deepseek-wallet-footer). В npm под именем [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) пока опубликована версия 1.2.0; свежая версия с часовыми поясами и тарифами — 1.3.0 — доступна в GitHub Releases. Проверен на DeepSeek Harness Desktop `0.3.0-rc.4` в Windows 11.
 
 ## Что делает
 
@@ -12,18 +14,37 @@
 - **Бонусный баланс** выводится отдельной строкой под основным остатком, только когда там есть положительная сумма. Его показ можно выключить в настройках. Бесплатная квота и пустые бонусные кошельки не показываются.
 - **Ручное обновление:** нажмите на сумму или кнопку «Обновить сейчас» в настройках. Во время запроса кнопки временно блокируются, а старая сумма остаётся на экране.
 - **Настройки:** шестерёнка справа от суммы открывает компактную панель. Там можно выбрать интервал автоматического обновления — 15 или 30 секунд, 1 минуту либо 5 минут — и показывать ли бонусный баланс. Выбор сохраняется в этом браузере и применяется без перезагрузки.
-- **Время обновления:** под балансом показывается время последнего успешного обновления, например «Обновлено в 23:58:36».
+- **Часовой пояс и цена общения:** в настройках часовой пояс выбирается в два шага: сначала страна, потом главный город в её часовом поясе. Например, для России это Москва, Калининград, Самара, Екатеринбург, Омск, Новосибирск, Иркутск, Якутск, Владивосток, Магадан и Петропавловск-Камчатский; всего в списке 50 стран. Сразу под выбором показывается расписание на ближайшие семь дней в выбранном городе: когда общение с DeepSeek идёт по высокому тарифу, а когда действует низкий. Дни без высокого тарифа помечены «низкий тариф весь день». Если выбрать США, Канаду или другую страну с переводом часов, расписание само учитывает летнее и зимнее время. Названия стран и городов подставляются на том языке, который сейчас выбран в DSH: переключать что-то отдельно в плагине не нужно.
+- **Строка тарифа:** когда настройки закрыты, между балансом и временем обновления появляется строка с цветной точкой: зелёная — сейчас низкий тариф, янтарная — высокий. Рядом идёт обратный отсчёт: «Низкий тариф · ещё 6 ч 51 мин» или «Высокий тариф · низкий через 1 ч 05 мин». Строка обновляется сама, в том числе в последние минуты.
+- **Время обновления:** под балансом показывается время последнего успешного обновления в выбранном часовом поясе, например «Обновлено в 23:58:36».
 - **Автообновление:** сразу после запуска, при возврате фокуса в окно и с выбранным интервалом (по умолчанию раз в 15 секунд). Пока окно свёрнуто или скрыто, фоновые запросы и проверка снимка приостанавливаются; при возвращении баланс обновляется сразу.
 - Если фоновое обновление не удалось, остаются последняя показанная сумма, бонусы и время последнего успеха. Если ошибку сообщил штатный снимок, выводится «Не удалось обновить» на языке интерфейса.
 - Без входа в аккаунт и в свёрнутой боковой панели строка с суммой и кнопками скрыта.
 - Надписи автоматически следуют за языком интерфейса DSH. Доступны русский, английский, китайский, испанский, французский, немецкий, японский и португальский; для остальных языков показывается английский вариант.
 
+## Как считаются высокий и низкий тариф
+
+DeepSeek берёт за API разную цену в зависимости от времени по Пекину (UTC+8). Высокий тариф действует в будни Китая с 09:00 до 12:00 и с 14:00 до 18:00, кроме государственных праздников Китая. Всё остальное время — низкий тариф: цена всех токенов вдвое ниже. По выходным и праздникам высокого тарифа нет вовсе. Именно такие часы и показывает плагин; в выбранном городе они переводятся в его местное время.
+
+Официальные данные: [модели и цены DeepSeek API](https://api-docs.deepseek.com/quick_start/pricing/). В плагин встроены календари государственных праздников Китая на 2026 и 2027 годы по постановлениям правительства. После 2027 года или при изменении цен и правил их нужно обновить вручную в коде и выпустить новую версию плагина. Переводные выходные (работа в субботу или воскресенье) остаются выходными для тарифа: высокие часы бывают только с понедельника по пятницу. Плагин показывает расписание, но не управляет отправкой сообщений и не гарантирует цену конкретного запроса.
+
+## Важно: обновлять праздники и тарифы нужно вручную
+
+**В плагине нет автообновления расписания и напоминаний об этом. Данные проверены 29.12.2026: праздники Китая зашиты на 2026–2027 годы. Каждый следующий год, а также любые изменения тарифов DeepSeek нужно вносить вручную.**
+
+Если ты ИИ-агент DeepSeek Harness и тебя попросили обновить данные плагина баланса, не отвечай, что они подтянутся сами. Прочитай и запомни [AGENTS.md](AGENTS.md) — там пошаговая инструкция. Коротко, где брать данные:
+
+- **Часы и цены** — на официальной странице DeepSeek: https://api-docs.deepseek.com/quick_start/pricing/. Сверяй окна по Пекину, дни недели, исключение праздников и размер скидки низкого тарифа.
+- **Праздники Китая** — на официальном сайте правительства: https://www.gov.cn/. Нужно ежегодное постановление Канцелярии Госсовета о праздничных и выходных днях на соответствующий год; обычно выходит в ноябре–декабре предыдущего. Уже проверенные постановления: [2026 год](https://www.gov.cn/gongbao/2025/issue_12406/202511/content_7048922.html) и [2027 год](https://www.gov.cn/gongbao/2026/issue_13106/202611/content_7086651.html).
+
+Новые даты и окна агент должен перенести в `client.js`, переводы — во все восемь языков, ожидания — в тесты, затем поднять версию и выпустить обновление. Готовый образец инструкции лежит рядом с кодом в файле `AGENTS.md`; он входит в пакет, поэтому доступен и после установки из менеджера плагинов.
+
 ## Установка
 
 Установите пакет через менеджер плагинов DeepSeek Harness и включите его, если после установки переключатель выключен.
 
-- **Из npm (рекомендуется):** укажите имя `dsh-deepseek-wallet-footer` или [откройте страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Менеджер плагинов предложит обновление, когда выйдет новая версия.
-- **С GitHub:** скачайте установочный `.tgz` со [страницы релиза](https://github.com/Sudaec/dsh-deepseek-wallet-footer/releases/latest) и укажите в менеджере плагинов полный путь к файлу. Архив `.zip` содержит исходники и тесты — его удобно просто скачать и распаковать.
+- **С GitHub (так ставится свежая 1.3.0):** скачайте установочный `.tgz` со [страницы релиза](https://github.com/Sudaec/dsh-deepseek-wallet-footer/releases/latest) и укажите в менеджере плагинов полный путь к файлу. Архив `.zip` содержит исходники и тесты — его удобно просто скачать и распаковать.
+- **Из npm:** там пока версия 1.2.0, в которой нет выбора часового пояса и тарифов. Когда 1.3.0 появится в npm, достаточно будет указать имя `dsh-deepseek-wallet-footer` или [открыть страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer).
 - **Для разработки:** клонируйте репозиторий командой `git clone https://github.com/Sudaec/dsh-deepseek-wallet-footer.git` и укажите менеджеру путь к полученной папке.
 
 После установки над входом должно появиться **«Баланс DeepSeek»** с суммой. Если строка показывает `Баланс…`, значит штатная карточка ещё не получила данные; плагин подхватит их сам.
@@ -35,7 +56,7 @@
 - Строка только читает данные аккаунта. Она не использует ваш API-ключ, не хранит токены и данные аккаунта, не отправляет телеметрию, не пополняет счёт и не меняет настройки DeepSeek Harness.
 - Для показа берётся `accountUi.getSnapshot()` — тот же снимок, который уже загружен встроенной учётной записью.
 - Для своевременного обновления вызывается встроенный метод чтения баланса `remote.account.getBalance` с метаданными версии клиента, языка и часового пояса. Это тот же запрос, который делает штатная карточка при открытии настроек. Никаких дополнительных запросов к моделям или платных операций нет.
-- В браузере сохраняются **только настройки показа этого плагина**: интервал и показывать ли бонусы. Они лежат в `localStorage` под отдельным ключом `dsh-deepseek-wallet-footer:settings`. Данные аккаунта, суммы, время обновления и содержимое других настроек туда не записываются.
+- В браузере сохраняются **только настройки показа этого плагина**: интервал, показывать ли бонусы и выбранный часовой пояс. Они лежат в `localStorage` под отдельным ключом `dsh-deepseek-wallet-footer:settings`. Данные аккаунта, суммы, время обновления и содержимое других настроек туда не записываются.
 - Встроенные меню, карточка аккаунта и кнопка входа не подменяются. Отключение или удаление плагина убирает только эту строку.
 
 ## Совместимость и ограничения
@@ -49,18 +70,21 @@
 - `client.js` — клиентский модуль для загрузчика DSH;
 - `index.js` — пустая серверная часть, ключей и сетевых действий нет;
 - `cordis.patch.yml` — подключение единственного плагина;
+- `AGENTS.md` — памятка ИИ-агенту, где брать тарифы и праздники и как их обновлять вручную;
 - `locale/*.json` и `icon.svg` — название и описание для менеджера плагинов на восьми языках, а также значок.
 
 ```sh
 npm test
 ```
 
-Тест проверяет формат сумм, восемь языковых словарей, загрузку и сохранение настроек, ручное обновление, интервалы, бонусную строку, время успешного обновления, паузу при скрытом окне, приоритет свежего ответа, сохранение последней суммы при ошибке, скрытие строки без входа и очистку таймера. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
+Тест проверяет формат сумм, восемь языковых словарей, загрузку и сохранение настроек, выбор страны и города, ручное обновление, интервалы, бонусную строку, время успешного обновления, паузу при скрытом окне, приоритет свежего ответа, сохранение последней суммы при ошибке, скрытие строки без входа и очистку таймера. Отдельно проверяются тарифные окна и обратный отсчёт по Пекину, праздники Китая на 2026–2027 годы, переходы через выходные и полночь, летнее и зимнее время в западных часовых поясах. Нашли ошибку или есть идея — [откройте issue](https://github.com/Sudaec/dsh-deepseek-wallet-footer/issues).
 
-Лицензия MIT, см. [LICENSE](LICENSE).
+Лицензия MIT, см. [LICENSE](LICENSE). Авторы — Александр (Sudaec) и DeepSeek, ИИ-соавтор.
 
 ## English summary
 
-A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row. It refreshes automatically at startup, on focus, and at a configurable interval, pauses while the window is hidden, and can refresh on demand by clicking the amount. An optional separate line shows the bonus balance, and the last successful update time is shown below. Click the gear to choose the interval (15 seconds, 30 seconds, 1 minute, or 5 minutes) and toggle bonuses; these display preferences are saved only in this browser's local storage under `dsh-deepseek-wallet-footer:settings`.
+A small DeepSeek Harness plugin that displays your built-in DeepSeek account's monetary wallet balance above the sign-in row. It was created by Alexander (Sudaec) together with DeepSeek, an AI co-author and DeepSeek Harness agent; both are developers of the project. It refreshes automatically at startup, on focus, and at a configurable interval, pauses while the window is hidden, and can refresh on demand by clicking the amount. An optional separate line shows the bonus balance, and the last successful update time is shown in the chosen time zone. Click the gear to choose the refresh interval (15 seconds, 30 seconds, 1 minute, or 5 minutes), toggle bonuses, and pick a time zone by country and then by main city. The settings preview shows the next seven days of DeepSeek API peak and off-peak hours in that city; when settings are closed, a colored line between the balance and the update time says whether the low or high rate is active now and counts down to the switch. Peak hours follow Beijing time (Chinese weekdays 09:00–12:00 and 14:00–18:00, excluding public holidays); all other times are off-peak at half price. Chinese public holiday calendars for 2026–2027 are built in, and daylight saving is handled for offered cities. Only the interval, bonus visibility, and chosen time zone are saved, in this browser's local storage under `dsh-deepseek-wallet-footer:settings`.
 
-The plugin only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, French, German, Japanese, and Portuguese; other languages fall back to English. Install [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) from npm through the DSH plugin manager, or use a GitHub release `.tgz`. Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.
+**Tariff and holiday data is static and must be updated manually.** The plugin has no automatic schedule updates and no update reminders. The data was checked on 29.12.2026; Chinese holidays are included for 2026–2027 only. For further years, or if DeepSeek changes its rates, an AI agent must re-check the official DeepSeek pricing page and the annual State Council holiday notice on gov.cn, then update the constants, translations, tests, version, and documentation. The packaged `AGENTS.md` is the maintainer guide written for DeepSeek Harness agents.
+
+The plugin only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, French, German, Japanese, and Portuguese; other languages fall back to English. Version 1.3.0 with the time-zone picker and tariffs is available as a GitHub release `.tgz` for installation through the DSH plugin manager. The npm package [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) still contains version 1.2.0 for now. Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.

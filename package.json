@@ -1,7 +1,12 @@
 {
   "name": "dsh-deepseek-wallet-footer",
-  "version": "1.2.0",
-  "description": "Shows your built-in DeepSeek balance above the sign-in row in DeepSeek Harness, with automatic and manual refresh, optional bonus balance, and eight UI languages.",
+  "version": "1.3.0",
+  "description": "Shows your built-in DeepSeek balance above the sign-in row in DeepSeek Harness, with automatic and manual refresh, optional bonus balance, a country/city time-zone picker with DeepSeek peak and off-peak hours and countdown, and eight UI languages.",
+  "author": "Sudaec (https://github.com/Sudaec) and DeepSeek AI, co-author",
+  "contributors": [
+    { "name": "Sudaec", "url": "https://github.com/Sudaec" },
+    { "name": "DeepSeek AI, co-author", "url": "https://www.deepseek.com/" }
+  ],
   "type": "module",
   "engines": { "dsh": "^0.3.0-rc.4" },
   "exports": {
@@ -17,6 +22,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "AGENTS.md",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
