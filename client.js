@@ -22,6 +22,18 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // Spending is kept in millionths of a currency unit. Balances may have
+    // more than the two displayed decimals, and a single request can cost a
+    // fraction of a cent; rounding each observation to cents would lose it.
+    function micros(raw) {
+      if (typeof raw !== 'string' && typeof raw !== 'number') return null;
+      const m = String(raw).trim().match(/^(-?)(\d+)(?:\.(\d+))?$/);
+      if (!m) return null;
+      const fraction = (m[3] || '').slice(0, 6).padEnd(6, '0');
+      const units = BigInt(m[2]) * 1000000n + BigInt(fraction);
+      return m[1] ? -units : units;
+    }
+
     // Returns null for malformed data, '' when every wallet is zero, otherwise
     // the joined non-zero balances (for example "$1.67 + ¥88.49").
     function walletsText(wallets, t) {
@@ -49,7 +61,16 @@ window.__ModuleLoader__.load({
     const TICK_MS = 1500;
     const LOCALE_NAMESPACE = 'deepseek-wallet-footer';
     const SETTINGS_KEY = 'dsh-deepseek-wallet-footer:settings';
-    const DEFAULT_SETTINGS = Object.freeze({ intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
+    const SPENDING_KEY = 'dsh-deepseek-wallet-footer:spending';
+    const SPENDING_METRICS = Object.freeze(['launch', 'today', 'conversation', 'hour']);
+    const SPENDING_KEYS = Object.freeze({
+      launch: 'spentLaunch', today: 'spentToday', conversation: 'spentConversation', hour: 'spentHour',
+    });
+    const SPEND_HOUR_MS = 60 * 60 * 1000;
+    const SPEND_EVENT_LIMIT = 2000;
+    const DEFAULT_SETTINGS = Object.freeze({
+      intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: Object.freeze(['launch']),
+    });
     const INTERVAL_OPTIONS = [15, 30, 60, 300];
     const INTERVAL_KEYS = { 15: 'interval15', 30: 'interval30', 60: 'interval60', 300: 'interval300' };
     // Country first, then the main city / time zone inside it. IANA zone IDs
@@ -340,6 +361,12 @@ window.__ModuleLoader__.load({
         interval300: '5 минут',
         showBonus: 'Показывать бонусный баланс',
         refreshNow: 'Обновить сейчас',
+        spending: 'Показывать расходы',
+        spentLaunch: 'За этот запуск',
+        spentToday: 'За сегодня',
+        spentConversation: 'За этот разговор',
+        spentHour: 'За последний час',
+        spentHint: 'Оценка по уменьшению общего остатка кошелька, включая бонусы. Пополнения не считаются расходом; списания с других устройств тоже попадают в сумму.',
       },
       en: {
         label: 'DeepSeek balance',
@@ -357,6 +384,12 @@ window.__ModuleLoader__.load({
         interval300: '5 minutes',
         showBonus: 'Show bonus balance',
         refreshNow: 'Refresh now',
+        spending: 'Show spending',
+        spentLaunch: 'This launch',
+        spentToday: 'Today',
+        spentConversation: 'This conversation',
+        spentHour: 'Last hour',
+        spentHint: 'Estimated from the decrease in total wallet balance, including bonuses. Top-ups are not counted as spending; charges from other devices also affect the amount.',
       },
       zh: {
         label: 'DeepSeek 余额',
@@ -374,6 +407,12 @@ window.__ModuleLoader__.load({
         interval300: '5 分钟',
         showBonus: '显示赠送余额',
         refreshNow: '立即刷新',
+        spending: '显示支出',
+        spentLaunch: '本次启动',
+        spentToday: '今天',
+        spentConversation: '本次对话',
+        spentHour: '最近一小时',
+        spentHint: '按钱包总余额减少估算，包含赠送余额。充值不计为支出；其他设备上的消费也会计入。',
       },
       es: {
         label: 'Saldo de DeepSeek',
@@ -391,6 +430,12 @@ window.__ModuleLoader__.load({
         interval300: '5 minutos',
         showBonus: 'Mostrar el saldo de bonificaciones',
         refreshNow: 'Actualizar ahora',
+        spending: 'Mostrar gastos',
+        spentLaunch: 'Este inicio',
+        spentToday: 'Hoy',
+        spentConversation: 'Esta conversación',
+        spentHour: 'Última hora',
+        spentHint: 'Estimación según la disminución del saldo total de la cartera, incluidas las bonificaciones. Las recargas no cuentan como gasto; los cargos desde otros dispositivos también influyen.',
       },
       fr: {
         label: 'Solde DeepSeek',
@@ -408,6 +453,12 @@ window.__ModuleLoader__.load({
         interval300: '5 minutes',
         showBonus: 'Afficher le solde bonus',
         refreshNow: 'Actualiser maintenant',
+        spending: 'Afficher les dépenses',
+        spentLaunch: 'Ce lancement',
+        spentToday: 'Aujourd’hui',
+        spentConversation: 'Cette conversation',
+        spentHour: 'Dernière heure',
+        spentHint: 'Estimation d’après la baisse du solde total du portefeuille, bonus compris. Les recharges ne sont pas comptées comme dépenses ; les débits depuis d’autres appareils s’ajoutent aussi.',
       },
       de: {
         label: 'DeepSeek-Guthaben',
@@ -425,6 +476,12 @@ window.__ModuleLoader__.load({
         interval300: '5 Minuten',
         showBonus: 'Bonusguthaben anzeigen',
         refreshNow: 'Jetzt aktualisieren',
+        spending: 'Ausgaben anzeigen',
+        spentLaunch: 'Dieser Start',
+        spentToday: 'Heute',
+        spentConversation: 'Dieses Gespräch',
+        spentHour: 'Letzte Stunde',
+        spentHint: 'Schätzung anhand der Abnahme des gesamten Guthabens einschließlich Boni. Aufladungen zählen nicht als Ausgaben; Abbuchungen auf anderen Geräten fließen ebenfalls ein.',
       },
       ja: {
         label: 'DeepSeek 残高',
@@ -442,6 +499,12 @@ window.__ModuleLoader__.load({
         interval300: '5 分',
         showBonus: 'ボーナス残高を表示',
         refreshNow: '今すぐ更新',
+        spending: '支出を表示',
+        spentLaunch: '今回の起動',
+        spentToday: '今日',
+        spentConversation: 'この会話',
+        spentHour: '直近1時間',
+        spentHint: 'ボーナスを含むウォレットの合計残高の減少から推定します。チャージは支出に含めず、他の端末での利用額も反映されます。',
       },
       pt: {
         label: 'Saldo do DeepSeek',
@@ -459,6 +522,12 @@ window.__ModuleLoader__.load({
         interval300: '5 minutos',
         showBonus: 'Mostrar o saldo de bônus',
         refreshNow: 'Atualizar agora',
+        spending: 'Mostrar gastos',
+        spentLaunch: 'Esta inicialização',
+        spentToday: 'Hoje',
+        spentConversation: 'Esta conversa',
+        spentHour: 'Última hora',
+        spentHint: 'Estimativa pela redução do saldo total da carteira, incluindo bônus. Recargas não contam como gasto; cobranças feitas em outros dispositivos também entram na soma.',
       },
     };
 
@@ -563,11 +632,187 @@ window.__ModuleLoader__.load({
     // back to safe defaults, so a bad stored value cannot break the footer.
     function normalizeSettings(raw) {
       const interval = raw?.intervalSeconds;
+      const selected = Array.isArray(raw?.spendMetrics) ? raw.spendMetrics : DEFAULT_SETTINGS.spendMetrics;
       return {
         intervalSeconds: INTERVAL_OPTIONS.includes(interval) ? interval : DEFAULT_SETTINGS.intervalSeconds,
         showBonus: typeof raw?.showBonus === 'boolean' ? raw.showBonus : DEFAULT_SETTINGS.showBonus,
         timezone: TIMEZONE_IDS.includes(raw?.timezone) ? raw.timezone : DEFAULT_SETTINGS.timezone,
+        spendMetrics: SPENDING_METRICS.filter(metric => selected.includes(metric)),
       };
+    }
+
+    // Accounting is deliberately local and approximate. The account endpoint
+    // returns balances, not bills, so a debit is a decrease between two
+    // successful reads of the sum of ALL wallets (topped-up and bonus).
+    // Increases (top-ups, new bonuses) are ignored rather than shown as
+    // negative spending. Only aggregated amounts and debit timestamps are
+    // persisted; raw balance responses, credentials and session ids are not.
+    function balanceTotals(balance) {
+      if (balance?.status !== 'ready' || !Array.isArray(balance.value)) return null;
+      const totals = {};
+      const bonus = balance.bonusWallets;
+      if (bonus !== undefined && bonus !== null && !Array.isArray(bonus)) return null;
+      const lists = Array.isArray(bonus) ? [balance.value, bonus] : [balance.value];
+      for (const list of lists) {
+        for (const wallet of list) {
+          const amount = micros(wallet?.balance);
+          if (amount === null || typeof wallet?.currency !== 'string' || !/^[A-Z]{3}$/.test(wallet.currency)) return null;
+          totals[wallet.currency] = (totals[wallet.currency] || 0n) + amount;
+        }
+      }
+      return totals;
+    }
+
+    function createSpendTracker() {
+      return { previous: null, launch: {}, conversationId: null, conversation: {} };
+    }
+
+    function spendDelta(previous, current) {
+      const delta = {};
+      for (const currency of Object.keys(previous)) {
+        if (!Object.prototype.hasOwnProperty.call(current, currency)) continue;
+        const decrease = previous[currency] - current[currency];
+        if (decrease > 0n) delta[currency] = decrease;
+      }
+      return delta;
+    }
+
+    function addSpend(target, delta) {
+      for (const currency of Object.keys(delta)) target[currency] = (target[currency] || 0n) + delta[currency];
+      return target;
+    }
+
+    function emptySpending() {
+      return { day: '', today: {}, hour: [] };
+    }
+
+    function normalizeSpending(raw) {
+      let source = raw;
+      if (typeof source === 'string') {
+        try { source = JSON.parse(source); } catch (_error) { source = null; }
+      }
+      const result = emptySpending();
+      if (!source || typeof source !== 'object') return result;
+      if (typeof source.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(source.day)) result.day = source.day;
+      if (source.today && typeof source.today === 'object' && !Array.isArray(source.today)) {
+        for (const [currency, units] of Object.entries(source.today)) {
+          if (!/^[A-Z]{3}$/.test(currency) || !/^\d+$/.test(String(units))) continue;
+          const amount = BigInt(String(units));
+          if (amount >= 0n) result.today[currency] = amount;
+        }
+      }
+      if (Array.isArray(source.hour)) {
+        for (const event of source.hour) {
+          if (!event || typeof event !== 'object' || !Number.isFinite(event.at) || event.at <= 0) continue;
+          if (!/^[A-Z]{3}$/.test(event.currency) || !/^\d+$/.test(String(event.units))) continue;
+          const amount = BigInt(String(event.units));
+          if (amount > 0n) result.hour.push({ at: event.at, currency: event.currency, units: amount });
+        }
+        result.hour.sort((a, b) => a.at - b.at);
+        if (result.hour.length > SPEND_EVENT_LIMIT) result.hour = result.hour.slice(-SPEND_EVENT_LIMIT);
+      }
+      return result;
+    }
+
+    function serializeSpending(state) {
+      return JSON.stringify({
+        day: state.day,
+        today: Object.fromEntries(Object.entries(state.today).map(([currency, units]) => [currency, units.toString()])),
+        hour: state.hour.map(event => ({ at: event.at, currency: event.currency, units: event.units.toString() })),
+      });
+    }
+
+    function spendingDayKey(timezone, timestamp) {
+      let parts;
+      try {
+        parts = zoneParts(timezone || DEFAULT_SETTINGS.timezone, timestamp);
+      } catch (_error) {
+        parts = zoneParts(DEFAULT_SETTINGS.timezone, timestamp);
+      }
+      return parts.year + '-' + String(parts.month).padStart(2, '0') + '-' + String(parts.day).padStart(2, '0');
+    }
+
+    function hourSpend(state, timestamp) {
+      const totals = {};
+      const cutoff = timestamp - SPEND_HOUR_MS;
+      for (const event of state.hour) {
+        if (event.at < cutoff || event.at > timestamp) continue;
+        totals[event.currency] = (totals[event.currency] || 0n) + event.units;
+      }
+      return totals;
+    }
+
+    // Records one successful balance read in the in-memory launch/conversation
+    // tracker and the persisted today/hour ledger. Returns null for malformed
+    // responses so they cannot pretend to be spending.
+    function accountForSpending(tracker, ledger, balance, timestamp, timezone, sessionId) {
+      const current = balanceTotals(balance);
+      if (!current) return null;
+      const previous = tracker.previous;
+      tracker.previous = current;
+      let state = ledger;
+      let changed = false;
+      const day = spendingDayKey(timezone, timestamp);
+      if (state.day !== day) {
+        state = { ...state, day, today: {} };
+        changed = true;
+      }
+      const cutoff = timestamp - SPEND_HOUR_MS;
+      const kept = state.hour.filter(event => event.at >= cutoff && event.at <= timestamp);
+      if (kept.length !== state.hour.length) {
+        state = { ...state, hour: kept };
+        changed = true;
+      }
+      if (!previous) {
+        tracker.conversationId = sessionId ?? null;
+        tracker.conversation = {};
+        return { ledger: state, changed };
+      }
+      const delta = spendDelta(previous, current);
+      const hadDebit = Object.keys(delta).length > 0;
+      // A debit observed after switching chats cannot be split between them;
+      // treat this read as the new conversation's baseline. Later debits are
+      // attributed to the newly selected session.
+      if (sessionId !== tracker.conversationId) {
+        tracker.conversationId = sessionId ?? null;
+        tracker.conversation = {};
+      } else if (hadDebit && sessionId !== null) {
+        addSpend(tracker.conversation, delta);
+      }
+      if (!hadDebit) return { ledger: state, changed };
+      addSpend(tracker.launch, delta);
+      const today = { ...state.today };
+      addSpend(today, delta);
+      const hour = state.hour.concat(Object.keys(delta).map(currency => ({ at: timestamp, currency, units: delta[currency] })));
+      state = { ...state, today, hour: hour.length > SPEND_EVENT_LIMIT ? hour.slice(-SPEND_EVENT_LIMIT) : hour };
+      return { ledger: state, changed: true };
+    }
+
+    function formatUnits(units) {
+      const abs = units < 0n ? -units : units;
+      // Ordinary amounts are easier to read as money with two decimals. The
+      // exact millionths stay in the ledger, so many sub-cent charges still
+      // add up correctly. Only totals below one cent show extra digits.
+      if (abs >= 10000n) {
+        const cents = (abs + 5000n) / 10000n;
+        const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return whole + '.' + (cents % 100n).toString().padStart(2, '0');
+      }
+      const whole = (abs / 1000000n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      let fraction = (abs % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
+      if (fraction.length < 2) fraction = fraction.padEnd(2, '0');
+      return whole + '.' + fraction;
+    }
+
+    function formatSpending(totals) {
+      const shown = [];
+      for (const currency of Object.keys(totals || {})) {
+        const units = totals[currency];
+        if (units <= 0n) continue;
+        const symbol = currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : currency + ' ';
+        shown.push(symbol + formatUnits(units));
+      }
+      return shown.length ? '≈ ' + shown.join(' + ') : '≈ 0.00';
     }
 
     const zoneFormatters = new Map();
@@ -789,10 +1034,14 @@ window.__ModuleLoader__.load({
           // temporarily unavailable; the balance row itself must still mount.
         }
 
-        function BalanceFooter({ wide }) {
+        function BalanceFooter({ wide, useSessions }) {
           // The first render does not touch any host service. Everything that
           // reads account, locale or saved settings runs after mount and inside
           // try/catch, so an unavailable service cannot break the footer.
+          const activeSessionId = typeof useSessions === 'function' ? useSessions(state => {
+            const sessions = state?.byId ? Object.values(state.byId) : [];
+            return sessions.find(session => (session?.retainedBy?.mainView ?? 0) > 0)?.id ?? null;
+          }) : null;
           const [snapshot, setSnapshot] = React.useState(undefined);
           const [unreadable, setUnreadable] = React.useState(false);
           const [freshBalance, setFreshBalance] = React.useState(undefined);
@@ -801,8 +1050,14 @@ window.__ModuleLoader__.load({
           const [now, setNow] = React.useState(Date.now());
           const [settingsOpen, setSettingsOpen] = React.useState(false);
           const [settings, setSettings] = React.useState(DEFAULT_SETTINGS);
+          const [ledger, setLedger] = React.useState(emptySpending());
           const settingsRef = React.useRef(DEFAULT_SETTINGS);
           const refreshRef = React.useRef(null);
+          const ledgerRef = React.useRef(ledger);
+          const trackerRef = React.useRef(null);
+          const activeSessionRef = React.useRef(null);
+          if (trackerRef.current === null) trackerRef.current = createSpendTracker();
+          activeSessionRef.current = activeSessionId;
 
           React.useEffect(() => {
             let alive = true;
@@ -811,8 +1066,8 @@ window.__ModuleLoader__.load({
             let lastNativeBalance;
             let sawSnapshot = false;
 
-            // Only our own display preferences live in browser storage. Never
-            // read or write account data or credentials here.
+            // Preferences and the small local spending ledger live in browser
+            // storage. Never store raw account responses or credentials here.
             try {
               const saved = window.localStorage?.getItem(SETTINGS_KEY);
               if (saved) {
@@ -821,6 +1076,27 @@ window.__ModuleLoader__.load({
                 setSettings(loaded);
               }
             } catch (_error) { /* storage is optional; defaults still work */ }
+            try {
+              const saved = window.localStorage?.getItem(SPENDING_KEY);
+              if (saved) {
+                const loaded = normalizeSpending(saved);
+                ledgerRef.current = loaded;
+                setLedger(loaded);
+              }
+            } catch (_error) { /* spending still works in memory for this launch */ }
+            const persistSpending = next => {
+              try { window.localStorage?.setItem(SPENDING_KEY, serializeSpending(next)); } catch (_error) { /* optional storage */ }
+            };
+            let sawCredential = false;
+            const forgetSpending = () => {
+              trackerRef.current = createSpendTracker();
+              trackerRef.current.conversationId = activeSessionRef.current ?? null;
+              const previous = ledgerRef.current;
+              const empty = emptySpending();
+              ledgerRef.current = empty;
+              if (previous.day || Object.keys(previous.today).length || previous.hour.length) setLedger(empty);
+              try { window.localStorage?.removeItem(SPENDING_KEY); } catch (_error) { /* optional storage */ }
+            };
             const read = () => {
               if (!alive) return;
               try {
@@ -828,6 +1104,12 @@ window.__ModuleLoader__.load({
                 const next = ui && typeof ui.getSnapshot === 'function' ? ui.getSnapshot() : undefined;
                 if (!alive) return;
                 setUnreadable(false);
+                if (next?.view?.status === 'credential-stored') {
+                  sawCredential = true;
+                } else if (sawCredential && next?.view?.status === 'signed-out') {
+                  sawCredential = false;
+                  forgetSpending();
+                }
                 setSnapshot(previous => previous === next ? previous : next);
                 // When the native card itself fetches a newer snapshot (or clears
                 // it on sign-out), show that immediately instead of our old copy.
@@ -864,8 +1146,19 @@ window.__ModuleLoader__.load({
                 const current = account()?.getSnapshot?.();
                 if (current?.view?.status !== 'credential-stored') return;
                 const value = result.value;
+                const timestamp = Date.now();
+                const accounted = accountForSpending(
+                  trackerRef.current, ledgerRef.current, value, timestamp,
+                  settingsRef.current.timezone, activeSessionRef.current,
+                );
+                if (accounted?.changed) {
+                  ledgerRef.current = accounted.ledger;
+                  setLedger(accounted.ledger);
+                  persistSpending(accounted.ledger);
+                }
+                setNow(timestamp);
                 setFreshBalance(previous => previous === value ? previous : value);
-                setUpdatedAt(Date.now());
+                setUpdatedAt(timestamp);
               }).catch(() => undefined).finally(() => {
                 pending = false;
                 if (alive) setRefreshing(false);
@@ -920,6 +1213,12 @@ window.__ModuleLoader__.load({
               window.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(next));
             } catch (_error) { /* the chosen value still applies for this page view */ }
           };
+          const toggleSpendMetric = (metric, checked) => {
+            const selected = new Set(settingsRef.current.spendMetrics);
+            if (checked) selected.add(metric);
+            else selected.delete(metric);
+            changeSettings({ spendMetrics: SPENDING_METRICS.filter(item => selected.has(item)) });
+          };
           const requestRefresh = () => {
             if (typeof refreshRef.current === 'function') refreshRef.current();
           };
@@ -958,6 +1257,29 @@ window.__ModuleLoader__.load({
             h('circle', { cx: '15', cy: '7', r: '2' }),
             h('circle', { cx: '9', cy: '17', r: '2' }));
 
+          const tracker = trackerRef.current;
+          const todayKey = spendingDayKey(settings.timezone, now);
+          const spendingTotals = {
+            launch: tracker.launch,
+            today: ledger.day === todayKey ? ledger.today : {},
+            conversation: activeSessionId !== null && tracker.conversationId === activeSessionId ? tracker.conversation : {},
+            hour: hourSpend(ledger, now),
+          };
+          const spendingRows = signedIn && !unreadable && balance?.status === 'ready' && tracker.previous
+            ? settings.spendMetrics.filter(metric => metric !== 'conversation' || activeSessionId !== null).map(metric => h('div', {
+              key: 'spent-' + metric,
+              'data-deepseek-wallet-spend': metric,
+              title: t('spentHint'),
+              style: {
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%',
+                boxSizing: 'border-box', padding: '0 12px 3px', fontSize: '12px', lineHeight: '17px', opacity: 0.86,
+              },
+            },
+              h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, t(SPENDING_KEYS[metric])),
+              h('span', { style: { flexShrink: 0, fontWeight: '600', fontVariantNumeric: 'tabular-nums' } }, formatSpending(spendingTotals[metric]))
+            ))
+            : [];
+
           return h('div', {
             'data-deepseek-wallet-footer': true,
             title: t('hint'),
@@ -988,6 +1310,7 @@ window.__ModuleLoader__.load({
               h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, t('bonus')),
               h('span', { style: { flexShrink: 0, fontVariantNumeric: 'tabular-nums' } }, bonusValue)
             ) : null,
+            ...spendingRows,
             signedIn && !settingsOpen ? h('div', {
               'data-deepseek-wallet-tariff': true,
               'data-tariff': tariff.low ? 'low' : 'peak',
@@ -1053,6 +1376,22 @@ window.__ModuleLoader__.load({
               h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' } },
                 h('input', { type: 'checkbox', checked: settings.showBonus, onChange: event => changeSettings({ showBonus: event.target.checked }), style: { margin: '0' } }),
                 h('span', null, t('showBonus'))
+              ),
+              h('div', {
+                'data-deepseek-wallet-spending-settings': true,
+                style: { display: 'flex', flexDirection: 'column', gap: '3px', padding: '6px 7px', borderRadius: '6px', background: 'rgba(127,127,127,0.08)' },
+              },
+                h('div', { style: { fontWeight: '600' } }, t('spending')),
+                ...SPENDING_METRICS.map(metric => h('label', { key: metric, style: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' } },
+                  h('input', {
+                    type: 'checkbox', 'data-deepseek-wallet-spend-toggle': metric,
+                    checked: settings.spendMetrics.includes(metric),
+                    onChange: event => toggleSpendMetric(metric, event.target.checked),
+                    style: { margin: '0' },
+                  }),
+                  h('span', null, t(SPENDING_KEYS[metric]))
+                )),
+                h('div', { style: { opacity: 0.68, fontSize: '10px', lineHeight: '14px' } }, t('spentHint'))
               ),
               h('button', {
                 type: 'button', disabled: refreshing, onClick: requestRefresh, title: t('refresh'),

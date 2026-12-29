@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Solde DeepSeek au-dessus de la connexion",
-    "description": "Affiche le solde monétaire du compte intégré à DeepSeek Harness au-dessus de la ligne de connexion et l’actualise automatiquement. N’utilise aucune clé d’API, ne dépense aucun fonds et ne remplace pas la fiche de compte intégrée."
+    "description": "Affiche le solde monétaire du compte intégré à DeepSeek Harness au-dessus de la ligne de connexion et l’actualise automatiquement. Des estimations facultatives montrent les dépenses de ce lancement, d’aujourd’hui, de cette conversation et de la dernière heure. N’utilise aucune clé d’API, ne dépense aucun fonds et ne remplace pas la fiche de compte intégrée."
   }
 }

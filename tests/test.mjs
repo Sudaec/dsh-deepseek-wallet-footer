@@ -24,6 +24,8 @@ let lastClient;
 let remoteReply;
 let activeLocale = 'ru';
 let disposeLocale;
+let sessionState = { byId: { 'session-one': { id: 'session-one', retainedBy: { mainView: 1 } } } };
+const useSessions = selector => selector(sessionState);
 const registeredLocales = new Map();
 const winsListeners = new Map();
 const docListeners = new Map();
@@ -119,6 +121,7 @@ const messageKeys = [
   'allDayLow', 'bonus', 'city', 'country', 'failed', 'highNow', 'hint', 'interval', 'interval15', 'interval30',
   'interval300', 'interval60', 'label', 'loading', 'lowNow', 'lowSchedule', 'peakSchedule', 'refresh',
   'refreshNow', 'settings', 'showBonus', 'tariffHint', 'tariffNote', 'today', 'tomorrow', 'unitDay',
+  'spending', 'spentLaunch', 'spentToday', 'spentConversation', 'spentHour', 'spentHint',
   'unitHour', 'unitMinute', 'unitSecond', 'updatedAt',
 ];
 for (const [locale, dictionary] of Object.entries(dictionaries)) {
@@ -128,7 +131,7 @@ for (const [locale, dictionary] of Object.entries(dictionaries)) {
   assert.ok(dictionary.lowNow.includes('{time}') && dictionary.highNow.includes('{time}'), 'countdown placeholder: ' + locale);
 }
 
-const render = (wide = true) => { cursor = 0; return registration.component({ wide }); };
+const render = (wide = true) => { cursor = 0; return registration.component({ wide, useSessions }); };
 const mainRow = node => node.children[0];
 const controls = node => mainRow(node).children[1] ?? null;
 const amountButton = node => controls(node)?.children[0] ?? null;
@@ -148,6 +151,11 @@ const deepBy = (node, key) => {
 const bonusRow = node => childBy(node, 'data-deepseek-wallet-bonus');
 const bonusLabel = node => bonusRow(node)?.children[0]?.children[0];
 const bonusText = node => bonusRow(node)?.children[1]?.children[0];
+const spendingRow = (node, kind) => (node.children || []).find(child => child?.props?.['data-deepseek-wallet-spend'] === kind) ?? null;
+const spendingLabel = (node, kind) => spendingRow(node, kind)?.children[0]?.children[0];
+const spendingText = (node, kind) => spendingRow(node, kind)?.children[1]?.children[0];
+const spendingBlock = node => childBy(panel(node), 'data-deepseek-wallet-spending-settings');
+const spendingToggle = (node, kind) => spendingBlock(node)?.children.find(child => child?.children?.[0]?.props?.['data-deepseek-wallet-spend-toggle'] === kind)?.children[0] ?? null;
 const tariffRow = node => childBy(node, 'data-deepseek-wallet-tariff');
 const tariffText = node => tariffRow(node)?.children[1]?.children[0] ?? null;
 const updatedRow = node => childBy(node, 'data-deepseek-wallet-updated');
@@ -159,7 +167,7 @@ const scheduleBlock = node => childBy(panel(node), 'data-deepseek-wallet-schedul
 const intervalSelect = node => deepBy(panel(node), 'data-deepseek-wallet-interval');
 const scheduleDays = node => scheduleBlock(node)?.children.filter(child => child.props?.['data-deepseek-wallet-schedule-day']) ?? [];
 const bonusToggle = node => panel(node)?.children[5]?.children[0] ?? null;
-const settingsRefresh = node => panel(node)?.children[6] ?? null;
+const settingsRefresh = node => panel(node)?.children[7] ?? null;
 const clockIn = (timestamp, timezone) => new Intl.DateTimeFormat('en-GB', {
   timeZone: timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 }).format(new RealDate(timestamp));
@@ -183,6 +191,14 @@ node = render();
 assert.equal(labelOf(node), 'Баланс DeepSeek');
 assert.equal(amountText(node), '$1.67 + ¥83.00');
 assert.equal(bonusRow(node), null, 'saved showBonus=false is respected');
+assert.equal(spendingLabel(node, 'launch'), 'За этот запуск');
+assert.equal(spendingText(node, 'launch'), '≈ 0.00', 'first read is the baseline, not spending');
+assert.equal(spendingRow(node, 'today'), null, 'only the default launch metric is shown');
+assert.equal(spendingRow(node, 'hour'), null);
+assert.equal(spendingRow(node, 'conversation'), null);
+assert.deepEqual(JSON.parse(storageData.get('dsh-deepseek-wallet-footer:spending')), {
+  day: '2026-12-29', today: {}, hour: [],
+}, 'a baseline alone records no amount, only the local day of the ledger');
 assert.equal(tariffRow(node)?.props['data-tariff'], 'low');
 assert.equal(tariffText(node), 'Низкий тариф · ещё 6 ч 50 мин');
 assert.match(tariffRow(node).props.title, /09:00–12:00 и 14:00–18:00/);
@@ -213,6 +229,7 @@ assert.equal(amountText(node), '$1.67 + ¥83.00', 'old value stays visible while
 await wait();
 node = render();
 assert.equal(amountText(node), '$1.50 + ¥84.00');
+assert.equal(spendingText(node, 'launch'), '≈ $0.17 + ¥3.84', 'decrease includes topped-up and bonus wallets');
 assert.equal(updatedText(node), 'Обновлено в ' + clock(BASE + 2000));
 assert.equal(calls, 2);
 assert.equal(amountButton(node).props.disabled, false);
@@ -298,6 +315,15 @@ assert.equal(settingsPanelNode.children[5].children[1].children[0], 'Показ�
 assert.equal(settingsRefresh(node).type, 'button');
 assert.equal(settingsRefresh(node).children[0], 'Обновить сейчас');
 assert.equal(settingsRefresh(node).props.disabled, false);
+const spendBlock = spendingBlock(node);
+assert.ok(spendBlock);
+assert.equal(spendBlock.children[0].children[0], 'Показывать расходы');
+assert.deepEqual(spendBlock.children.slice(1, 5).map(label => label.children[1].children[0]), [
+  'За этот запуск', 'За сегодня', 'За этот разговор', 'За последний час',
+]);
+assert.deepEqual(['launch', 'today', 'conversation', 'hour'].map(kind => spendingToggle(node, kind).props.checked), [true, false, false, false]);
+assert.equal(spendBlock.children[5].children[0], dictionaries.ru.spentHint);
+assert.equal(spendingRow(node, 'launch').props.title, dictionaries.ru.spentHint);
 
 // Turning bonuses on shows the separate line immediately and persists only our settings key.
 bonusToggle(node).props.onChange({ target: { checked: true } });
@@ -306,17 +332,43 @@ assert.equal(bonusToggle(node).props.checked, true);
 assert.equal(bonusRow(node)?.props['data-deepseek-wallet-bonus'], true);
 assert.equal(bonusLabel(node), 'Бонусный баланс');
 assert.equal(bonusText(node), '¥7.50');
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow' });
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
 assert.equal(calls, 2);
 
 // Changing the interval persists; unsupported values are rejected by normalization.
 intervalSelect(node).props.onChange({ target: { value: '60' } });
 node = render();
 assert.equal(intervalSelect(node).props.value, '60');
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 60, showBonus: true, timezone: 'Europe/Moscow' });
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 60, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
 intervalSelect(node).props.onChange({ target: { value: '30' } });
 node = render();
-assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow' });
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)), { intervalSeconds: 30, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
+
+// Spending metrics are independent checkboxes. They update the visible rows
+// immediately, persist in canonical order, and never trigger an API call.
+spendingToggle(node, 'today').props.onChange({ target: { checked: true } });
+node = render();
+assert.equal(spendingText(node, 'today'), '≈ $0.17 + ¥3.84');
+assert.equal(spendingRow(node, 'hour'), null);
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)).spendMetrics, ['launch', 'today']);
+spendingToggle(node, 'hour').props.onChange({ target: { checked: true } });
+node = render();
+spendingToggle(node, 'conversation').props.onChange({ target: { checked: true } });
+node = render();
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)).spendMetrics, ['launch', 'today', 'conversation', 'hour']);
+for (const kind of ['launch', 'today', 'conversation', 'hour']) {
+  assert.equal(spendingText(node, kind), '≈ $0.17 + ¥3.84', kind + ' reflects the same observed debit');
+}
+assert.equal(spendingLabel(node, 'conversation'), 'За этот разговор');
+assert.equal(spendingLabel(node, 'hour'), 'За последний час');
+for (const kind of ['today', 'hour', 'conversation']) {
+  spendingToggle(node, kind).props.onChange({ target: { checked: false } });
+  node = render();
+  assert.equal(spendingRow(node, kind), null);
+}
+assert.deepEqual(JSON.parse(storageData.get(SETTINGS_KEY)).spendMetrics, ['launch']);
+assert.equal(spendingText(node, 'launch'), '≈ $0.17 + ¥3.84', 'changing visibility keeps the accumulated launch total');
+assert.equal(calls, 2);
 
 // With a 30-second interval there is no server call yet at 15 seconds.
 now = BASE + 17000;
@@ -450,6 +502,12 @@ for (const locale of Object.keys(labels)) {
   assert.equal(panel(localized).children[4].children[0].children[0], dictionaries[locale].interval);
   assert.deepEqual(intervalSelect(localized).children.map(option => option.children[0]), ['interval15', 'interval30', 'interval60', 'interval300'].map(key => dictionaries[locale][key]));
   assert.equal(panel(localized).children[5].children[1].children[0], dictionaries[locale].showBonus);
+  assert.equal(spendingBlock(localized).children[0].children[0], dictionaries[locale].spending);
+  assert.deepEqual(spendingBlock(localized).children.slice(1, 5).map(label => label.children[1].children[0]), [
+    dictionaries[locale].spentLaunch, dictionaries[locale].spentToday, dictionaries[locale].spentConversation, dictionaries[locale].spentHour,
+  ]);
+  assert.equal(spendingLabel(localized, 'launch'), dictionaries[locale].spentLaunch);
+  assert.equal(spendingRow(localized, 'launch').props.title, dictionaries[locale].spentHint);
   assert.equal(settingsRefresh(localized).children[0], dictionaries[locale].refreshNow);
 }
 activeLocale = 'it';
@@ -518,12 +576,15 @@ assert.equal(fmt(ready('0.00', '0.001')), '0.00');
 assert.equal(fmt({ status: 'failed' }), 'Не удалось обновить');
 assert.equal(fmt(undefined), 'Баланс…');
 assert.equal(fmt({ status: 'ready', value: [{ currency: 'CNY', balance: 'bad' }] }), 'Не удалось обновить');
-const settingsCode = code.slice(code.indexOf('const DEFAULT_SETTINGS'), code.indexOf('function clockTime('));
+const settingsCode = code.slice(code.indexOf('const SPENDING_KEY'), code.indexOf('function clockTime('));
 const normalizeSettings = new Function(settingsCode + '\nreturn normalizeSettings;')();
-assert.deepEqual(normalizeSettings(undefined), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
-assert.deepEqual(normalizeSettings({ intervalSeconds: 1, showBonus: 'yes' }), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow' });
-assert.deepEqual(normalizeSettings({ intervalSeconds: 300, showBonus: false }), { intervalSeconds: 300, showBonus: false, timezone: 'Europe/Moscow' });
-assert.deepEqual(normalizeSettings({ intervalSeconds: 30, showBonus: false, timezone: 'Mars/Olympus' }), { intervalSeconds: 30, showBonus: false, timezone: 'Europe/Moscow' });
+assert.deepEqual(normalizeSettings(undefined), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 1, showBonus: 'yes' }), { intervalSeconds: 15, showBonus: true, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 300, showBonus: false }), { intervalSeconds: 300, showBonus: false, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
+assert.deepEqual(normalizeSettings({ intervalSeconds: 30, showBonus: false, timezone: 'Mars/Olympus' }), { intervalSeconds: 30, showBonus: false, timezone: 'Europe/Moscow', spendMetrics: ['launch'] });
+assert.deepEqual(normalizeSettings({ spendMetrics: ['hour', 'launch', 'hour', 'bogus'] }).spendMetrics, ['launch', 'hour'], 'only known metrics, in canonical order');
+assert.deepEqual(normalizeSettings({ spendMetrics: [] }).spendMetrics, [], 'all unchecked stays unchecked');
+assert.deepEqual(normalizeSettings({ spendMetrics: 'today' }).spendMetrics, ['launch'], 'damaged value keeps the safe default');
 assert.equal(normalizeSettings({ timezone: 'Asia/Tokyo' }).timezone, 'Asia/Tokyo');
 
 // Country/city data: every offered zone must be a real IANA zone.
@@ -620,8 +681,95 @@ assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('America/N
 assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('America/New_York', at('2027-07-15T12:00:00Z'))), 'UTC−4');
 assert.equal(scheduleApi.utcOffsetLabel(scheduleApi.zoneOffsetMinutes('Asia/Kolkata', at('2027-01-15T12:00:00Z'))), 'UTC+5:30');
 
+// Spending accounting is tested as pure functions: precise debits, bonuses,
+// top-ups, conversation attribution, day rollover, the sliding hour window and
+// the persisted ledger format.
+const spendingCode = code.slice(code.indexOf('const SPENDING_KEY'), code.indexOf('function clockTime('));
+const spending = new Function(formattingCode + '\n' + spendingCode +
+  '\nreturn { micros, balanceTotals, spendDelta, accountForSpending, createSpendTracker, normalizeSpending, serializeSpending, hourSpend, formatUnits, formatSpending, spendingDayKey };')();
+assert.equal(spending.formatUnits(120000n), '0.12');
+assert.equal(spending.formatUnits(1200000n), '1.20');
+assert.equal(spending.formatUnits(3n), '0.000003');
+assert.equal(spending.formatUnits(227615n), '0.23', 'ordinary amounts are rounded to cents only for display');
+assert.equal(spending.formatUnits(9950000n), '9.95', 'rounding up carries into the whole part without floating point');
+assert.equal(spending.formatSpending({}), '≈ 0.00');
+assert.equal(spending.formatSpending({ USD: 500n, CNY: 123456n, EUR: 1000000n }), '≈ $0.0005 + ¥0.12 + EUR 1.00');
+assert.equal(spending.micros('12.3456789'), 12345678n, 'fractions beyond six digits are truncated, not rounded per poll');
+assert.equal(spending.micros('-0.5'), -500000n);
+assert.equal(spending.micros('bad'), null);
+assert.deepEqual(spending.spendDelta({ USD: 10n, EUR: 5n }, { USD: 8n }), { USD: 2n }, 'missing currency and increases are not treated as a debit');
+
+const t0 = BASE;
+let tracker = spending.createSpendTracker();
+let ledger = spending.normalizeSpending(undefined);
+const observe = (amounts, at, session) => {
+  const result = spending.accountForSpending(tracker, ledger, amounts, at, 'Europe/Moscow', session);
+  assert.ok(result);
+  ledger = result.ledger;
+  return result;
+};
+observe(ready('100.00', '10.00', '5.00'), t0, 'chat-A');
+assert.deepEqual(tracker.launch, {}, 'first read establishes a baseline');
+assert.deepEqual(ledger.today, {});
+assert.equal(ledger.day, '2026-12-29', 'today follows the selected time zone, not UTC');
+assert.equal(tracker.conversationId, 'chat-A');
+observe(ready('99.90', '9.95', '5.00'), t0 + 1000, 'chat-A');
+assert.deepEqual(tracker.launch, { USD: 50000n, CNY: 100000n }, 'both topped-up and bonus wallets are counted, in millionths');
+assert.deepEqual(tracker.conversation, { USD: 50000n, CNY: 100000n });
+assert.deepEqual(ledger.today, tracker.launch);
+assert.equal(ledger.hour.length, 2);
+assert.equal(spending.formatSpending(tracker.launch), '≈ $0.05 + ¥0.10');
+observe(ready('199.90', '9.95', '5.00'), t0 + 2000, 'chat-A');
+assert.deepEqual(tracker.launch, { USD: 50000n, CNY: 100000n }, 'a top-up is ignored, never negative spending');
+observe(ready('199.85', '9.95', '5.00'), t0 + 3000, 'chat-A');
+assert.deepEqual(tracker.launch, { USD: 50000n, CNY: 150000n });
+assert.deepEqual(tracker.conversation, { USD: 50000n, CNY: 150000n });
+observe(ready('199.80', '9.95', '5.00'), t0 + 4000, 'chat-B');
+assert.deepEqual(tracker.launch, { USD: 50000n, CNY: 200000n }, 'launch keeps debits across chats');
+assert.deepEqual(tracker.conversation, {}, 'the debit spanning a chat switch is not assigned to the new chat');
+assert.equal(tracker.conversationId, 'chat-B');
+observe(ready('199.79', '9.90', '5.00'), t0 + 5000, 'chat-B');
+assert.deepEqual(tracker.conversation, { USD: 50000n, CNY: 10000n }, 'later debits belong to the active conversation');
+assert.deepEqual(tracker.launch, { USD: 100000n, CNY: 210000n });
+observe(ready('199.78', '9.90', '5.00'), t0 + 6000, null);
+assert.deepEqual(tracker.conversation, {}, 'no active conversation means no conversation spending');
+assert.deepEqual(tracker.launch, { USD: 100000n, CNY: 220000n });
+observe(ready('199.78', '9.90', '5.00'), t0 + 7000, 'chat-A');
+observe(ready('199.77', '9.90', '5.00'), t0 + 8000, 'chat-A');
+assert.deepEqual(tracker.conversation, { CNY: 10000n }, 'returning starts a fresh count for that conversation');
+assert.deepEqual(tracker.launch, { USD: 100000n, CNY: 230000n });
+const beforeMalformed = tracker.previous;
+assert.equal(spending.accountForSpending(tracker, ledger, { status: 'ready', value: [{ currency: 'USD', balance: 'bad' }] }, t0 + 8500, 'Europe/Moscow', 'chat-A'), null);
+assert.equal(tracker.previous, beforeMalformed, 'malformed response does not move the baseline');
+const roundtrip = spending.normalizeSpending(spending.serializeSpending(ledger));
+assert.deepEqual(roundtrip, ledger, 'only aggregated amounts and timestamps survive persistence');
+const serialized = spending.serializeSpending(ledger);
+assert.doesNotMatch(serialized, /chat-A|chat-B|balance|token|credential/i, 'no session ids or raw balances are stored');
+assert.deepEqual(spending.normalizeSpending('{bad json').hour, []);
+assert.deepEqual(spending.normalizeSpending({ day: 'bad', today: { USD: '-5', CNY: 'oops', EUR: '12' }, hour: [{ at: 1, currency: 'usd', units: '2' }, { at: 2, currency: 'USD', units: '3' }] }).today, { EUR: 12n });
+
+// A debit just after local midnight starts a new "today" but remains in the
+// launch total; old hourly events expire from the rolling window.
+const tNextDay = t0 + 3 * 60 * 60 * 1000 + 2000; // 00:09:02 Moscow, 03:00:02 UTC
+observe(ready('199.75', '9.90', '5.00'), tNextDay, 'chat-A');
+assert.equal(ledger.day, '2026-12-30');
+assert.deepEqual(ledger.today, { CNY: 20000n });
+assert.deepEqual(tracker.launch, { USD: 100000n, CNY: 250000n });
+assert.deepEqual(spending.hourSpend(ledger, tNextDay), { CNY: 20000n });
+assert.deepEqual(spending.hourSpend(ledger, tNextDay + 60 * 60 * 1000 - 1), { CNY: 20000n });
+assert.deepEqual(spending.hourSpend(ledger, tNextDay + 60 * 60 * 1000), { CNY: 20000n }, 'exactly one hour old is still in the hour');
+assert.deepEqual(spending.hourSpend(ledger, tNextDay + 60 * 60 * 1000 + 1), {}, 'older than one hour is excluded');
+const tiny = spending.createSpendTracker();
+let tinyLedger = spending.normalizeSpending(undefined);
+spending.accountForSpending(tiny, tinyLedger, ready('0.50', '0', undefined), t0, 'Europe/Moscow', null);
+tinyLedger = spending.accountForSpending(tiny, tinyLedger, ready('0.4999', '0', undefined), t0 + 1000, 'Europe/Moscow', null).ledger;
+assert.equal(spending.formatSpending(tiny.launch), '≈ ¥0.0001', 'sub-cent charges are accumulated, not rounded away');
+assert.equal(spending.spendingDayKey('Asia/Shanghai', t0), '2026-12-30');
+assert.equal(spending.spendingDayKey('Europe/Moscow', t0), '2026-12-29');
+assert.equal(spending.spendingDayKey('Mars/Olympus', t0), '2026-12-29', 'invalid time zone falls back safely');
+
 assert.doesNotMatch(code, /\b(sessionStorage|document\.cookie|fetch\()/);
 assert.match(code, /SETTINGS_KEY = 'dsh-deepseek-wallet-footer:settings'/);
 assert.match(code, /getBalance\(client\)/);
 assert.match(code, /id:\s*'dsh-deepseek-wallet-footer'/);
-console.log('Восемь языков, настройки, ручное обновление, бонусы, время, выбор страны и города, тарифы DeepSeek и пауза при скрытом окне проверены.');
+console.log('Восемь языков, настройки, ручное обновление, бонусы, расходы по галочкам, время, выбор страны и города, тарифы DeepSeek и пауза при скрытом окне проверены.');
