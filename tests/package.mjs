@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.equal(manifest.name, 'dsh-deepseek-wallet-footer');
-assert.equal(manifest.version, '1.3.0');
+assert.equal(manifest.version, '1.3.1');
 assert.match(manifest.author, /Sudaec/);
 assert.match(manifest.author, /DeepSeek/);
 assert.equal(manifest.contributors.length, 2, 'both co-authors are credited');

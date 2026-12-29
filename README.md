@@ -4,7 +4,7 @@
 
 **Авторы и разработчики — Александр (Sudaec) и DeepSeek, ИИ-соавтор и агент DeepSeek Harness.** Саня придумал плагин, ставил задачи и проверял каждую версию в живом окне; DeepSeek вместе с ним писал код, тесты и эту документацию. Это общий проект человека и ИИ, а не работа одного только владельца аккаунта.
 
-Исходники и релизы — в [GitHub](https://github.com/Sudaec/dsh-deepseek-wallet-footer). В npm под именем [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) пока опубликована версия 1.2.0; свежая версия с часовыми поясами и тарифами — 1.3.0 — доступна в GitHub Releases. Проверен на DeepSeek Harness Desktop `0.3.0-rc.4` в Windows 11.
+Пакет опубликован в npm: [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Исходники и релизы — в [GitHub](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Проверен на DeepSeek Harness Desktop `0.3.0-rc.4` в Windows 11.
 
 ## Что делает
 
@@ -43,8 +43,8 @@ DeepSeek берёт за API разную цену в зависимости о�
 
 Установите пакет через менеджер плагинов DeepSeek Harness и включите его, если после установки переключатель выключен.
 
-- **С GitHub (так ставится свежая 1.3.0):** скачайте установочный `.tgz` со [страницы релиза](https://github.com/Sudaec/dsh-deepseek-wallet-footer/releases/latest) и укажите в менеджере плагинов полный путь к файлу. Архив `.zip` содержит исходники и тесты — его удобно просто скачать и распаковать.
-- **Из npm:** там пока версия 1.2.0, в которой нет выбора часового пояса и тарифов. Когда 1.3.0 появится в npm, достаточно будет указать имя `dsh-deepseek-wallet-footer` или [открыть страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer).
+- **Из npm (рекомендуется):** укажите имя `dsh-deepseek-wallet-footer` или [откройте страницу пакета](https://www.npmjs.com/package/dsh-deepseek-wallet-footer). Менеджер плагинов предложит обновление, когда выйдет новая версия.
+- **С GitHub:** скачайте установочный `.tgz` со [страницы релиза](https://github.com/Sudaec/dsh-deepseek-wallet-footer/releases/latest) и укажите в менеджере плагинов полный путь к файлу. Архив `.zip` содержит исходники и тесты — его удобно просто скачать и распаковать.
 - **Для разработки:** клонируйте репозиторий командой `git clone https://github.com/Sudaec/dsh-deepseek-wallet-footer.git` и укажите менеджеру путь к полученной папке.
 
 После установки над входом должно появиться **«Баланс DeepSeek»** с суммой. Если строка показывает `Баланс…`, значит штатная карточка ещё не получила данные; плагин подхватит их сам.
@@ -87,4 +87,4 @@ A small DeepSeek Harness plugin that displays your built-in DeepSeek account's m
 
 **Tariff and holiday data is static and must be updated manually.** The plugin has no automatic schedule updates and no update reminders. The data was checked on 29.12.2026; Chinese holidays are included for 2026–2027 only. For further years, or if DeepSeek changes its rates, an AI agent must re-check the official DeepSeek pricing page and the annual State Council holiday notice on gov.cn, then update the constants, translations, tests, version, and documentation. The packaged `AGENTS.md` is the maintainer guide written for DeepSeek Harness agents.
 
-The plugin only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, French, German, Japanese, and Portuguese; other languages fall back to English. Version 1.3.0 with the time-zone picker and tariffs is available as a GitHub release `.tgz` for installation through the DSH plugin manager. The npm package [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) still contains version 1.2.0 for now. Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.
+The plugin only reads native account data; it does not use API keys, store credentials, spend funds, or replace the stock UI. The labels follow the DSH interface language and are available in Russian, English, Chinese, Spanish, French, German, Japanese, and Portuguese; other languages fall back to English. Install [`dsh-deepseek-wallet-footer`](https://www.npmjs.com/package/dsh-deepseek-wallet-footer) from npm through the DSH plugin manager, or use a GitHub release `.tgz`. Source code and releases live at [Sudaec/dsh-deepseek-wallet-footer](https://github.com/Sudaec/dsh-deepseek-wallet-footer). Tested with DSH Desktop `0.3.0-rc.4`. Not affiliated with DeepSeek.
