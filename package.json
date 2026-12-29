@@ -1,7 +1,7 @@
 {
   "name": "dsh-deepseek-wallet-footer",
-  "version": "1.4.1",
-  "description": "Shows your built-in DeepSeek balance above the sign-in row in DeepSeek Harness, with automatic and manual refresh, optional bonus balance, optional spending estimates for this launch, today, this conversation and the last hour, a country/city time-zone picker with DeepSeek peak and off-peak hours and countdown, collapsible tariff details in a scrollable settings panel, and eight UI languages.",
+  "version": "1.4.2",
+  "description": "Shows your built-in DeepSeek balance above the sign-in row with automatic or manual refresh, optional bonuses and spending estimates, collapsible tariff settings, scrolling, and eight UI languages.",
   "author": "Sudaec and DeepSeek AI, co-authors",
   "contributors": [
     { "name": "Sudaec", "url": "https://github.com/Sudaec" },
