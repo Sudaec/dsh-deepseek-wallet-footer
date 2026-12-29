@@ -120,7 +120,7 @@ assert.deepEqual(Object.keys(dictionaries).sort(), ['de', 'en', 'es', 'fr', 'ja'
 const messageKeys = [
   'allDayLow', 'bonus', 'city', 'country', 'failed', 'highNow', 'hint', 'interval', 'interval15', 'interval30',
   'interval300', 'interval60', 'label', 'loading', 'lowNow', 'lowSchedule', 'peakSchedule', 'refresh',
-  'refreshNow', 'settings', 'showBonus', 'tariffHint', 'tariffNote', 'today', 'tomorrow', 'unitDay',
+  'refreshNow', 'settings', 'showBonus', 'tariffDetails', 'tariffHint', 'tariffNote', 'today', 'tomorrow', 'unitDay',
   'spending', 'spentLaunch', 'spentToday', 'spentConversation', 'spentHour', 'spentHint',
   'unitHour', 'unitMinute', 'unitSecond', 'updatedAt',
 ];
@@ -160,12 +160,15 @@ const tariffRow = node => childBy(node, 'data-deepseek-wallet-tariff');
 const tariffText = node => tariffRow(node)?.children[1]?.children[0] ?? null;
 const updatedRow = node => childBy(node, 'data-deepseek-wallet-updated');
 const updatedText = node => updatedRow(node)?.children[0];
-const panel = node => childBy(node, 'data-deepseek-wallet-settings');
+const settingsViewport = node => childBy(node, 'data-deepseek-wallet-settings');
+const panel = node => childBy(settingsViewport(node), 'data-deepseek-wallet-settings-content');
 const countrySelect = node => deepBy(panel(node), 'data-deepseek-wallet-country');
 const citySelect = node => deepBy(panel(node), 'data-deepseek-wallet-timezone');
 const scheduleBlock = node => childBy(panel(node), 'data-deepseek-wallet-schedule');
+const tariffToggle = node => deepBy(panel(node), 'data-deepseek-wallet-tariff-toggle');
+const tariffDetailsBlock = node => deepBy(panel(node), 'data-deepseek-wallet-tariff-details');
 const intervalSelect = node => deepBy(panel(node), 'data-deepseek-wallet-interval');
-const scheduleDays = node => scheduleBlock(node)?.children.filter(child => child.props?.['data-deepseek-wallet-schedule-day']) ?? [];
+const scheduleDays = node => tariffDetailsBlock(node)?.children.filter(child => child.props?.['data-deepseek-wallet-schedule-day']) ?? [];
 const bonusToggle = node => panel(node)?.children[5]?.children[0] ?? null;
 const settingsRefresh = node => panel(node)?.children[7] ?? null;
 const clockIn = (timestamp, timezone) => new Intl.DateTimeFormat('en-GB', {
@@ -239,9 +242,20 @@ assert.equal(amountButton(node).props['aria-busy'], 'false');
 gearButton(node).props.onClick();
 node = render();
 assert.equal(gearButton(node).props['aria-expanded'], 'true');
+const settingsScroller = settingsViewport(node);
 let settingsPanelNode = panel(node);
+assert.ok(settingsScroller);
 assert.ok(settingsPanelNode);
-assert.equal(settingsPanelNode.props['data-deepseek-wallet-settings'], true);
+assert.equal(settingsScroller.props['data-deepseek-wallet-settings'], true);
+assert.equal(settingsScroller.props.role, 'region');
+assert.equal(settingsScroller.props['aria-label'], 'Настройки баланса');
+assert.equal(settingsScroller.props.tabIndex, 0, 'the scrollable region is reachable from the keyboard');
+assert.equal(settingsScroller.props.style.maxHeight, 'min(55vh, calc(100vh - 280px))');
+assert.equal(settingsScroller.props.style.overflowY, 'auto');
+assert.equal(settingsScroller.props.style.overflowX, 'hidden');
+assert.equal(settingsScroller.props.style.overscrollBehavior, 'contain');
+assert.equal(settingsScroller.props.style.scrollbarWidth, 'thin');
+assert.equal(settingsPanelNode.props['data-deepseek-wallet-settings-content'], true);
 assert.equal(settingsPanelNode.children[0].children[0], 'Настройки баланса');
 assert.equal(tariffRow(node), null, 'the compact tariff line gives way to the settings schedule while open');
 
@@ -265,7 +279,28 @@ const scheduleNode = scheduleBlock(node);
 assert.ok(scheduleNode);
 assert.equal(scheduleNode.props['data-deepseek-wallet-schedule'], true);
 assert.equal(scheduleNode.children[0].children[0], 'Низкий тариф · ещё 6 ч 50 мин');
-assert.equal(scheduleNode.children[1].children[0], 'Высокий тариф по этому поясу:');
+assert.equal(scheduleNode.children.filter(Boolean).length, 2, 'collapsed by default: only the current status and the disclosure remain');
+assert.equal(tariffDetailsBlock(node), null);
+assert.equal(deepBy(panel(node), 'data-deepseek-wallet-schedule-day'), null, 'the seven-day list starts hidden');
+const detailsButton = tariffToggle(node);
+assert.ok(detailsButton);
+assert.equal(detailsButton.type, 'button');
+assert.equal(detailsButton.props['aria-expanded'], 'false');
+assert.equal(detailsButton.props['aria-controls'], 'deepseek-wallet-tariff-details');
+assert.equal(detailsButton.props.title, 'Расписание и условия');
+assert.equal(detailsButton.children[0].children[0], 'Расписание и условия');
+
+// Opening the disclosure reveals the full explanation without changing any
+// settings, requesting the balance, or letting the panel grow out of the window.
+const callsBeforeDetails = calls;
+detailsButton.props.onClick();
+node = render();
+assert.equal(calls, callsBeforeDetails, 'expanding the description makes no API call');
+assert.equal(tariffToggle(node).props['aria-expanded'], 'true');
+const tariffDetails = tariffDetailsBlock(node);
+assert.ok(tariffDetails);
+assert.equal(tariffDetails.props.id, 'deepseek-wallet-tariff-details');
+assert.equal(tariffDetails.children[0].children[0], 'Высокий тариф по этому поясу:');
 const days = scheduleDays(node);
 assert.equal(days.length, 7);
 assert.equal(days[0].children[0], 'Сегодня: 04:00–07:00, 09:00–13:00');
@@ -276,8 +311,20 @@ assert.ok(days[3].children[0].endsWith(': низкий тариф весь де�
 assert.ok(days[4].children[0].endsWith(': низкий тариф весь день'));
 assert.ok(days[5].children[0].endsWith(': низкий тариф весь день'));
 assert.ok(days[6].children[0].endsWith(': 04:00–07:00, 09:00–13:00'));
-assert.ok(scheduleNode.children[9].children[0].startsWith('Остальное время — низкий тариф'));
-assert.ok(scheduleNode.children[10].children[0].includes('вдвое дешевле'));
+assert.ok(tariffDetails.children[8].children[0].startsWith('Остальное время — низкий тариф'));
+assert.ok(tariffDetails.children[9].children[0].includes('вдвое дешевле'));
+
+// It can be folded again, and opening it once more keeps the panel and its values.
+tariffToggle(node).props.onClick();
+node = render();
+assert.equal(tariffToggle(node).props['aria-expanded'], 'false');
+assert.equal(tariffDetailsBlock(node), null);
+assert.ok(countrySelect(node) && intervalSelect(node) && settingsRefresh(node), 'other settings stay in place when folded');
+assert.equal(calls, callsBeforeDetails);
+tariffToggle(node).props.onClick();
+node = render();
+assert.ok(tariffDetailsBlock(node));
+assert.equal(settingsScroller.props.style.maxHeight, 'min(55vh, calc(100vh - 280px))', 'the height cap does not depend on expansion');
 
 // Country first, then city. A new country selects its main city, changing
 // the city updates the preview, and returning to Russia selects Moscow.
@@ -495,9 +542,12 @@ for (const locale of Object.keys(labels)) {
   assert.equal(citySelect(localized).children[0].children[0], mainCityLabels[locale], 'main city is translated: ' + locale);
   assert.equal(citySelect(localized).children.length, 11, 'all Russian cities stay available: ' + locale);
   assert.equal(scheduleBlock(localized).children[0].children[0], dictionaries[locale].lowNow.replace('{time}', '6 ' + dictionaries[locale].unitHour + ' 49 ' + dictionaries[locale].unitMinute), 'tariff status: ' + locale);
-  assert.equal(scheduleBlock(localized).children[1].children[0], dictionaries[locale].peakSchedule, 'schedule title: ' + locale);
-  assert.equal(scheduleBlock(localized).children[9].children[0], dictionaries[locale].lowSchedule, 'low schedule note: ' + locale);
-  assert.equal(scheduleBlock(localized).children[10].children[0], dictionaries[locale].tariffNote, 'tariff note: ' + locale);
+  assert.equal(tariffToggle(localized).props.title, dictionaries[locale].tariffDetails, 'tariff disclosure label: ' + locale);
+  assert.equal(tariffToggle(localized).children[0].children[0], dictionaries[locale].tariffDetails, 'tariff toggle text: ' + locale);
+  assert.equal(tariffToggle(localized).props['aria-expanded'], 'true');
+  assert.equal(tariffDetailsBlock(localized).children[0].children[0], dictionaries[locale].peakSchedule, 'schedule title: ' + locale);
+  assert.equal(tariffDetailsBlock(localized).children[8].children[0], dictionaries[locale].lowSchedule, 'low schedule note: ' + locale);
+  assert.equal(tariffDetailsBlock(localized).children[9].children[0], dictionaries[locale].tariffNote, 'tariff note: ' + locale);
   assert.equal(tariffRow(localized), null, 'compact line hidden while settings are open: ' + locale);
   assert.equal(panel(localized).children[4].children[0].children[0], dictionaries[locale].interval);
   assert.deepEqual(intervalSelect(localized).children.map(option => option.children[0]), ['interval15', 'interval30', 'interval60', 'interval300'].map(key => dictionaries[locale][key]));
@@ -515,6 +565,18 @@ const italian = render();
 assert.equal(labelOf(italian), labels.en, 'unsupported UI language falls back to English');
 assert.equal(citySelect(italian).children[0].children[0], 'Moscow · UTC+3', 'unsupported language falls back to English city names');
 activeLocale = 'ru';
+
+// Closing the gear discards the expanded explanation; next opening starts compact again.
+assert.ok(tariffDetailsBlock(node));
+gearButton(node).props.onClick();
+node = render();
+assert.equal(settingsViewport(node), null);
+assert.equal(gearButton(node).props['aria-expanded'], 'false');
+gearButton(node).props.onClick();
+node = render();
+assert.ok(settingsViewport(node));
+assert.equal(tariffToggle(node).props['aria-expanded'], 'false', 'reopened settings start with the description folded');
+assert.equal(tariffDetailsBlock(node), null);
 
 // Native failure is shown in the active language; no bonus line or stale time remains.
 data = state({ status: 'failed' });
@@ -772,4 +834,4 @@ assert.doesNotMatch(code, /\b(sessionStorage|document\.cookie|fetch\()/);
 assert.match(code, /SETTINGS_KEY = 'dsh-deepseek-wallet-footer:settings'/);
 assert.match(code, /getBalance\(client\)/);
 assert.match(code, /id:\s*'dsh-deepseek-wallet-footer'/);
-console.log('Восемь языков, настройки, ручное обновление, бонусы, расходы по галочкам, время, выбор страны и города, тарифы DeepSeek и пауза при скрытом окне проверены.');
+console.log('Восемь языков, настройки с прокруткой и сворачиваемым тарифом, ручное обновление, бонусы, расходы по галочкам, время, выбор страны и города, тарифы DeepSeek и пауза при скрытом окне проверены.');

@@ -540,6 +540,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Низкий тариф · ещё {time}',
         highNow: 'Высокий тариф · низкий через {time}',
         unitDay: 'д', unitHour: 'ч', unitMinute: 'мин', unitSecond: 'с',
+        tariffDetails: 'Расписание и условия',
         peakSchedule: 'Высокий тариф по этому поясу:',
         lowSchedule: 'Остальное время — низкий тариф, включая выходные и праздники Китая',
         allDayLow: 'низкий тариф весь день', today: 'Сегодня', tomorrow: 'Завтра',
@@ -551,6 +552,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Off-peak · ends in {time}',
         highNow: 'Peak · off-peak in {time}',
         unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        tariffDetails: 'Schedule and rates',
         peakSchedule: 'Peak hours in this time zone:',
         lowSchedule: 'All other times are off-peak, including weekends and Chinese public holidays',
         allDayLow: 'off-peak all day', today: 'Today', tomorrow: 'Tomorrow',
@@ -562,6 +564,7 @@ window.__ModuleLoader__.load({
         lowNow: '空闲时段 · 还剩 {time}',
         highNow: '高峰时段 · {time} 后转为空闲',
         unitDay: '天', unitHour: '小时', unitMinute: '分', unitSecond: '秒',
+        tariffDetails: '时段与价格',
         peakSchedule: '该时区的高峰时段：',
         lowSchedule: '其余时间为空闲时段，包括周末和中国的法定节假日',
         allDayLow: '全天空闲', today: '今天', tomorrow: '明天',
@@ -573,6 +576,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Tarifa baja · quedan {time}',
         highNow: 'Tarifa alta · tarifa baja en {time}',
         unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        tariffDetails: 'Horario y tarifas',
         peakSchedule: 'Horario de tarifa alta en esta zona:',
         lowSchedule: 'El resto del tiempo es tarifa baja, incluidos fines de semana y festivos chinos',
         allDayLow: 'tarifa baja todo el día', today: 'Hoy', tomorrow: 'Mañana',
@@ -584,6 +588,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Tarif réduit · encore {time}',
         highNow: 'Tarif normal · tarif réduit dans {time}',
         unitDay: 'j', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        tariffDetails: 'Horaires et tarifs',
         peakSchedule: 'Heures de tarif normal dans ce fuseau :',
         lowSchedule: 'Tout le reste est en tarif réduit, y compris les week-ends et jours fériés chinois',
         allDayLow: 'tarif réduit toute la journée', today: 'Aujourd’hui', tomorrow: 'Demain',
@@ -595,6 +600,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Nebentarif · noch {time}',
         highNow: 'Spitzentarif · Nebentarif in {time}',
         unitDay: 'T', unitHour: 'Std', unitMinute: 'Min', unitSecond: 'S',
+        tariffDetails: 'Zeiten und Preise',
         peakSchedule: 'Spitzentarif in dieser Zeitzone:',
         lowSchedule: 'Alle übrigen Zeiten haben Nebentarif, auch Wochenenden und chinesische Feiertage',
         allDayLow: 'ganztägig Nebentarif', today: 'Heute', tomorrow: 'Morgen',
@@ -606,6 +612,7 @@ window.__ModuleLoader__.load({
         lowNow: 'オフピーク · 残り {time}',
         highNow: 'ピーク · あと {time} でオフピーク',
         unitDay: '日', unitHour: '時間', unitMinute: '分', unitSecond: '秒',
+        tariffDetails: '時間帯と料金',
         peakSchedule: 'このタイムゾーンのピーク時間：',
         lowSchedule: 'それ以外はオフピーク（週末と中国の祝日を含む）',
         allDayLow: '終日オフピーク', today: '今日', tomorrow: '明日',
@@ -617,6 +624,7 @@ window.__ModuleLoader__.load({
         lowNow: 'Tarifa baixa · faltam {time}',
         highNow: 'Tarifa alta · tarifa baixa em {time}',
         unitDay: 'd', unitHour: 'h', unitMinute: 'min', unitSecond: 's',
+        tariffDetails: 'Horários e tarifas',
         peakSchedule: 'Horário de tarifa alta neste fuso:',
         lowSchedule: 'Todo o resto do tempo é tarifa baixa, incluindo fins de semana e feriados chineses',
         allDayLow: 'tarifa baixa o dia todo', today: 'Hoje', tomorrow: 'Amanhã',
@@ -1049,6 +1057,7 @@ window.__ModuleLoader__.load({
           const [updatedAt, setUpdatedAt] = React.useState(undefined);
           const [now, setNow] = React.useState(Date.now());
           const [settingsOpen, setSettingsOpen] = React.useState(false);
+          const [tariffDetailsOpen, setTariffDetailsOpen] = React.useState(false);
           const [settings, setSettings] = React.useState(DEFAULT_SETTINGS);
           const [ledger, setLedger] = React.useState(emptySpending());
           const settingsRef = React.useRef(DEFAULT_SETTINGS);
@@ -1298,7 +1307,11 @@ window.__ModuleLoader__.load({
                 }, value),
                 h('button', {
                   type: 'button', title: t('settings'), 'aria-label': t('settings'), 'aria-expanded': settingsOpen ? 'true' : 'false',
-                  onClick: () => { setNow(Date.now()); setSettingsOpen(open => !open); },
+                  onClick: () => {
+                    setNow(Date.now());
+                    if (settingsOpen) setTariffDetailsOpen(false);
+                    setSettingsOpen(!settingsOpen);
+                  },
                   style: { ...buttonReset, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', padding: '0', borderRadius: '4px', cursor: 'pointer', opacity: 0.72, background: settingsOpen ? 'rgba(127,127,127,0.18)' : 'transparent', flexShrink: 0 },
                 }, gearIcon)
               ) : null
@@ -1329,12 +1342,17 @@ window.__ModuleLoader__.load({
             }, t('updatedAt', { time })) : null,
             signedIn && settingsOpen ? h('div', {
               'data-deepseek-wallet-settings': true,
+              role: 'region', 'aria-label': t('settings'), tabIndex: 0,
               style: {
-                display: 'flex', flexDirection: 'column', gap: '6px', margin: '0 8px 6px', padding: '8px', borderRadius: '8px',
+                margin: '0 8px 6px', padding: '8px', borderRadius: '8px',
                 background: 'rgba(127,127,127,0.10)', fontSize: '12px', lineHeight: '18px', whiteSpace: 'normal',
-                maxHeight: 'calc(100vh - 180px)', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin',
+                // The footer grows upwards and can be clipped by the window. Bound
+                // the panel well inside it so the rest is reachable by scrolling.
+                maxHeight: 'min(55vh, calc(100vh - 280px))', overflowY: 'auto', overflowX: 'hidden',
+                overscrollBehavior: 'contain', scrollbarWidth: 'thin', WebkitOverflowScrolling: 'touch',
               },
             },
+              h('div', { 'data-deepseek-wallet-settings-content': true, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
               h('div', { style: { fontWeight: '600' } }, t('settings')),
               h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
                 h('span', null, t('country')),
@@ -1360,10 +1378,28 @@ window.__ModuleLoader__.load({
                 style: { display: 'flex', flexDirection: 'column', gap: '1px', padding: '6px 7px', borderRadius: '6px', background: 'rgba(127,127,127,0.08)', fontSize: '11px', lineHeight: '16px' },
               },
                 h('div', { 'data-deepseek-wallet-schedule-now': true, style: { fontWeight: '600' } }, tariffText),
-                h('div', { style: { fontWeight: '600', marginTop: '3px' } }, t('peakSchedule')),
-                ...scheduleRows.map((row, index) => h('div', { key: 'schedule-' + index, 'data-deepseek-wallet-schedule-day': true }, row)),
-                h('div', { style: { opacity: 0.8, marginTop: '2px' } }, t('lowSchedule')),
-                h('div', { style: { opacity: 0.68, fontSize: '10px', lineHeight: '14px' } }, t('tariffNote'))
+                h('button', {
+                  type: 'button', 'data-deepseek-wallet-tariff-toggle': true,
+                  'aria-expanded': tariffDetailsOpen ? 'true' : 'false',
+                  'aria-controls': 'deepseek-wallet-tariff-details',
+                  title: t('tariffDetails'), onClick: () => setTariffDetailsOpen(open => !open),
+                  style: { ...buttonReset, display: 'inline-flex', alignItems: 'center', alignSelf: 'flex-start', gap: '4px', padding: '1px 0', cursor: 'pointer', color: 'inherit', fontSize: '11px', lineHeight: '16px', fontWeight: '500', opacity: 0.82 },
+                },
+                  h('span', null, t('tariffDetails')),
+                  h('svg', {
+                    'aria-hidden': 'true', width: '10', height: '10', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+                    strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', style: { transform: tariffDetailsOpen ? 'rotate(180deg)' : 'none', flexShrink: 0 },
+                  }, h('path', { d: 'M6 9l6 6 6-6' }))
+                ),
+                tariffDetailsOpen ? h('div', {
+                  id: 'deepseek-wallet-tariff-details', 'data-deepseek-wallet-tariff-details': true,
+                  style: { display: 'flex', flexDirection: 'column', gap: '1px' },
+                },
+                  h('div', { style: { fontWeight: '600', marginTop: '3px' } }, t('peakSchedule')),
+                  ...scheduleRows.map((row, index) => h('div', { key: 'schedule-' + index, 'data-deepseek-wallet-schedule-day': true }, row)),
+                  h('div', { style: { opacity: 0.8, marginTop: '2px' } }, t('lowSchedule')),
+                  h('div', { style: { opacity: 0.68, fontSize: '10px', lineHeight: '14px' } }, t('tariffNote'))
+                ) : null
               ),
               h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
                 h('span', null, t('interval')),
@@ -1397,6 +1433,7 @@ window.__ModuleLoader__.load({
                 type: 'button', disabled: refreshing, onClick: requestRefresh, title: t('refresh'),
                 style: { ...buttonReset, border: '1px solid rgba(127,127,127,0.35)', borderRadius: '6px', padding: '4px 8px', cursor: refreshing ? 'default' : 'pointer', opacity: refreshing ? 0.65 : 1, fontSize: '12px' },
               }, t('refreshNow'))
+              )
             ) : null
           );
         }
